@@ -153,6 +153,11 @@ public class AshvaleGame : Game
     private CastleGate _gate;
 
     /// <summary>
+    /// A message near the top of the screen, like a reminder to carry villagers to the gate
+    /// </summary>
+    private readonly Announcement _announcement = new();
+
+    /// <summary>
     /// The particle effects, drawn by the game between its layers
     /// </summary>
     private EmberParticleSystem embers;
@@ -622,6 +627,8 @@ public class AshvaleGame : Game
         shield.Reset();
         if (_villagers.SafeCount >= SHIELD_AFTER_RESCUES) ShowShieldPickup();
 
+        _announcement.Clear();
+
         hasMoved = false;
         eruptedRocks = 0;
         eruptionTimer = 0;
@@ -641,6 +648,8 @@ public class AshvaleGame : Game
 
         // each villager carried slows him down
         knight.Carrying = _villagers.CarriedCount;
+
+        _announcement.Update(gameTime.ElapsedGameTime.TotalSeconds);
 
         // opening eruption, one rock at a time
         if (eruptedRocks < eruptions.Length)
@@ -784,6 +793,10 @@ public class AshvaleGame : Game
 
         sparkles.Burst(villager.Center, Color.Gold);
         rescueSound.Play(0.6f, -0.3f, 0);
+
+        // remind him where they go at the start of a trip and when he can't carry more
+        if (_villagers.HandsFull) _announcement.Show("Hands full! Carry them to the castle gate", Color.Gold);
+        else if (_villagers.CarriedCount == 1) _announcement.Show("Carry them back to the castle gate!", Color.Gold);
     }
 
     /// <summary>
@@ -793,6 +806,7 @@ public class AshvaleGame : Game
     {
         _villagers.DeliverCarried();
         sparkles.Burst(_gate.Center, Color.Gold);
+        _announcement.Clear();
 
         if (_villagers.AllSafe)
         {
@@ -880,8 +894,9 @@ public class AshvaleGame : Game
 
         // anyone he was carrying is knocked off his back and runs back to where they were found
         if (_villagers.CarriedCount > 0) sparkles.Burst(knight.CarryPoint, Color.Gold);
-        foreach (VillagerSprite villager in _villagers.SendCarriedHome())
-            sparkles.Burst(villager.Center, Color.Gold);
+        List<VillagerSprite> dropped = _villagers.SendCarriedHome();
+        foreach (VillagerSprite villager in dropped) sparkles.Burst(villager.Center, Color.Gold);
+        if (dropped.Count > 0) _announcement.Show(DroppedMessage(dropped.Count), Color.OrangeRed);
 
         SmashRock(boulder);
         RemoveExtraRocks();
@@ -898,6 +913,18 @@ public class AshvaleGame : Game
 
         knight.StartInvulnerability();
         SaveGame(_villagers.SafeIndices);
+    }
+
+    /// <summary>
+    /// The message for villagers knocked off the knight's back
+    /// </summary>
+    /// <param name="count">How many he dropped</param>
+    /// <returns>The message</returns>
+    private static string DroppedMessage(int count)
+    {
+        return count == 1
+            ? "You dropped a villager! Go back and get them"
+            : $"You dropped {count} villagers! Go back and get them";
     }
 
     /// <summary>
@@ -972,15 +999,15 @@ public class AshvaleGame : Game
     private int LevelStartingRocks => STARTING_ROCKS + level * ROCKS_PER_LEVEL;
 
     /// <summary>
-    /// How many rocks should be falling right now: one more for every villager who is safe, and
-    /// half as many for the ones being carried
+    /// How many rocks should be falling right now: one more for every two villagers who are safe,
+    /// and half as many for the ones being carried
     /// </summary>
     /// <returns>The number of rocks</returns>
     private int RocksAllowed()
     {
-        // a safe villager is worth 2 points, a carried one 1, and every 2 points adds a rock
+        // a safe villager is worth 2 points, a carried one 1, and every 4 points adds a rock
         int points = _villagers.SafeCount * 2 + _villagers.CarriedCount;
-        return System.Math.Min(LevelStartingRocks + points / 2, MAX_ROCKS);
+        return System.Math.Min(LevelStartingRocks + points / 4, MAX_ROCKS);
     }
 
     /// <summary>
@@ -1085,6 +1112,8 @@ public class AshvaleGame : Game
                 DrawEnergyBar();
                 DrawPointer(gameTime);
                 DrawPickUpPrompt();
+                if (_announcement.Showing)
+                    DrawCenteredText(medievalSharp, _announcement.Text, 125, _announcement.Color * _announcement.Opacity);
                 break;
 
             case State.LevelComplete:
@@ -1346,7 +1375,8 @@ public class AshvaleGame : Game
     /// <param name="color">The color to draw the text in</param>
     private void DrawShadowedText(SpriteFont font, string text, Vector2 position, Color color)
     {
-        _spriteBatch.DrawString(font, text, position + new Vector2(3, 3), Color.Black * 0.75f);
+        // the shadow fades along with the text
+        _spriteBatch.DrawString(font, text, position + new Vector2(3, 3), Color.Black * (0.75f * color.A / 255f));
         _spriteBatch.DrawString(font, text, position, color);
     }
 }

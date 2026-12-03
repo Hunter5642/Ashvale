@@ -60,7 +60,9 @@ then the knight is free to move.
 Every level has **5 villagers** waiting on the road and the ledges. Walk up to one and
 press **E** to lift them onto your back, then carry them to the **castle gate** at the
 left end of the road. Walking into the gate lets everyone you're carrying through. Get
-all 5 through to clear the level.
+all 5 through to clear the level. When you pick up the first villager of a trip, and again
+when your hands are full, a message at the top of the screen reminds you to carry them to
+the gate.
 
 You can carry up to **3** at once, which saves trips, but each one slows you down and
 lowers your jump:
@@ -82,26 +84,27 @@ nearest villager otherwise.
 ### Rocks and lives
 
 Rocks fall from the sky the whole time. The first level starts with 3 and each later level
-starts with one more. Rescuing villagers angers the volcano: each one through the gate adds
-a rock, and the ones on your back add half as much, one rock for every two. When a rock
-joins the fall, the volcano rumbles and throws up a shower of embers. There are never more
-than 8.
+starts with one more. Rescuing villagers angers the volcano: every two through the gate add
+a rock, and the ones on your back count half as much. When a rock joins the fall, the
+volcano rumbles and throws up a shower of embers. There are never more than 8.
 
-|Villagers|Extra rocks|
+|Villagers|Rocks on level 1|
 |---|---|
-|Carrying 1|0|
-|Carrying 2 or 3|1|
-|1 safe|1|
-|1 safe, carrying 3|2|
-|3 safe|3|
+|None|3|
+|Carrying 3|3|
+|2 safe|4|
+|2 safe, carrying 3|4|
+|4 safe|5|
+|4 safe, carrying 1|5|
+
+Level 2 tops out at 6 rocks and level 3 at 7.
 
 A rock that hits the knight, or anyone on his back, costs a life, and **anyone you're
-carrying runs back to where you found them**. The rock breaks on him, and the rocks they
-added break up in the sky at once. Villagers already through the gate stay safe, and the
-level keeps going. The knight flashes for a moment afterwards, and rocks pass through him
-while he does. He starts
-with **3 lives** and earns one more for every level he clears, up to 5. Losing the last
-life ends the game.
+carrying runs back to where you found them**, with a message saying how many you dropped.
+The rock breaks on him, and the rocks they added break up in the sky at once. Villagers
+already through the gate stay safe, and the level keeps going. The knight flashes for a
+moment afterwards, and rocks pass through him while he does. He starts with **3 lives**
+and earns one more for every level he clears, up to 5. Losing the last life ends the game.
 
 ### The shield
 
