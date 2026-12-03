@@ -32,9 +32,51 @@ public class KnightSprite
     private const float GRAVITY = 2000;
 
     /// <summary>
-    /// How fast the knight jumps. His feet rise 250 pixels
+    /// How fast the knight runs and jumps carrying 0 to 3 villagers. Empty-handed his feet rise
+    /// 250 pixels. A low ledge is 200 above the road and a high ledge 120 above a low one, so with
+    /// 1 villager he can still reach a low ledge, with 2 only a high one, and with 3 neither
     /// </summary>
-    private const float JUMP_SPEED = 1000;
+    private static readonly float[] RUN_SPEEDS = { 300, 255, 210, 165 };
+    private static readonly float[] JUMP_SPEEDS = { 1000, 920, 800, 680 };
+
+    /// <summary>
+    /// How much of his speed he keeps with the shield raised
+    /// </summary>
+    private const float RAISED_SHIELD_SPEED = 0.5f;
+
+    /// <summary>
+    /// Where the middle of the raised shield goes, before scaling, and how far it turns.
+    /// It angles up just over the helmet, held by an arm hidden behind his head
+    /// </summary>
+    private static readonly Vector2 RAISED_SHIELD_CENTER = new Vector2(18, -150);
+    private static readonly float RAISED_SHIELD_ANGLE = MathHelper.ToRadians(-60);
+
+    /// <summary>
+    /// Where the middle of the shoulder pad goes while the shield is raised, before scaling, and
+    /// how far it tilts. It stays on his shoulder, tipped up a little by the lifted arm
+    /// </summary>
+    private static readonly Vector2 RAISED_PAD_CENTER = new Vector2(55, -10);
+    private static readonly float RAISED_PAD_ANGLE = MathHelper.ToRadians(-20);
+
+    /// <summary>
+    /// How far above the raised shield's middle it still catches rocks, before scaling
+    /// </summary>
+    private const float RAISED_SHIELD_REACH = 60;
+
+    /// <summary>
+    /// Where the first villager he carries stands on his back, before scaling
+    /// </summary>
+    private static readonly Vector2 CARRY_OFFSET = new Vector2(100, -20);
+
+    /// <summary>
+    /// How long he flashes after a hit, when rocks pass through him
+    /// </summary>
+    private const double INVULNERABLE_TIME = 1.5;
+
+    /// <summary>
+    /// How fast he flashes, in seconds per flash
+    /// </summary>
+    private const double FLASH_INTERVAL = 0.1;
 
     /// <summary>
     /// How far below Position his feet are, before scaling
@@ -66,11 +108,6 @@ public class KnightSprite
     private static readonly float[] HALO_BRIGHTNESS = { 1f, 0.75f, 0.5f, 0.25f };
 
     /// <summary>
-    /// Brightness of the shine over the shield
-    /// </summary>
-    private const float SHINE_BRIGHTNESS = 0.6f;
-
-    /// <summary>
     /// How fast the glow pulses
     /// </summary>
     private const float PULSE_SPEED = 5;
@@ -79,11 +116,17 @@ public class KnightSprite
     private Texture2D head;
     private Texture2D leftArm;
     private Texture2D rightArm;
+
+    /// <summary>
+    /// The shield arm in two pieces, for when the shield is raised
+    /// </summary>
+    private Texture2D shoulderPad;
+    private Texture2D raisedShield;
     private Texture2D leftLeg;
     private Texture2D rightLeg;
 
     /// <summary>
-    /// A white copy of the shield arm, used for the glow
+    /// A white copy of the shield, used for the glow
     /// </summary>
     private Texture2D shieldOutline;
 
@@ -100,6 +143,16 @@ public class KnightSprite
     /// Whether the knight is on the ground
     /// </summary>
     private bool onGround;
+
+    /// <summary>
+    /// How many villagers he is carrying
+    /// </summary>
+    private int _carrying;
+
+    /// <summary>
+    /// Time left flashing after a hit
+    /// </summary>
+    private double _invulnerableTimer;
 
     /// <summary>
     /// True on the frame the knight lands
@@ -127,15 +180,65 @@ public class KnightSprite
     public bool Bobbing { get; set; } = true;
 
     /// <summary>
-    /// Whether the shield is glowing, ready to block a rock
+    /// The shield's energy bar, and whether it is raised
     /// </summary>
-    public bool ShieldGlowing { get; set; }
+    public ShieldEnergy Shield { get; } = new ShieldEnergy();
 
     /// <summary>
-    /// The middle of the knight's shield
+    /// The most villagers he can carry
     /// </summary>
-    public Vector2 ShieldCenter =>
-        Position + (PartOffset(rightArm, SHIELD_ARM_OFFSET) + new Vector2(rightArm.Width, rightArm.Height) / 2) * Scale;
+    public static int MaxCarried => RUN_SPEEDS.Length - 1;
+
+    /// <summary>
+    /// How many villagers he is carrying, which slows his run and lowers his jump
+    /// </summary>
+    public int Carrying
+    {
+        get => _carrying;
+        set => _carrying = Math.Clamp(value, 0, MaxCarried);
+    }
+
+    /// <summary>
+    /// How fast he runs right now, in pixels per second
+    /// </summary>
+    public float RunSpeed => RUN_SPEEDS[_carrying] * (Shield.Raised ? RAISED_SHIELD_SPEED : 1);
+
+    /// <summary>
+    /// Where the first villager he carries stands, on his back
+    /// </summary>
+    public Vector2 CarryPoint => Position + Mirror(CARRY_OFFSET) * Scale;
+
+    /// <summary>
+    /// Whether he is flashing after a hit, when rocks pass through him
+    /// </summary>
+    public bool Invulnerable => _invulnerableTimer > 0;
+
+    /// <summary>
+    /// The middle of the knight's shield, or of his shield arm while it's lowered
+    /// </summary>
+    public Vector2 ShieldCenter => Shield.Raised
+        ? Position + Mirror(RAISED_SHIELD_CENTER) * Scale
+        : Position + (PartOffset(rightArm, SHIELD_ARM_OFFSET) + new Vector2(rightArm.Width, rightArm.Height) / 2) * Scale;
+
+    /// <summary>
+    /// The area over his head the raised shield catches rocks in
+    /// </summary>
+    public BoundingRectangle RaisedShieldBounds
+    {
+        get
+        {
+            BoundingRectangle body = Bounds;
+            float top = ShieldCenter.Y - RAISED_SHIELD_REACH * Scale;
+            return new BoundingRectangle(body.X, top, body.Width, body.Top - top);
+        }
+    }
+
+    /// <summary>
+    /// The knight's color, faded every other flash after a hit
+    /// </summary>
+    private Color Tint => Invulnerable && (int)(_invulnerableTimer / FLASH_INTERVAL) % 2 == 0
+        ? Color.White * 0.35f
+        : Color.White;
 
     /// <summary>
     /// The knight's collision box
@@ -175,18 +278,20 @@ public class KnightSprite
         head = content.Load<Texture2D>("knight_head");
         leftArm = content.Load<Texture2D>("knight_leftarm");
         rightArm = content.Load<Texture2D>("knight_rightarm");
+        shoulderPad = content.Load<Texture2D>("knight_shoulder");
+        raisedShield = content.Load<Texture2D>("knight_shield");
         leftLeg = content.Load<Texture2D>("knight_leftleg");
         rightLeg = content.Load<Texture2D>("knight_rightleg");
 
-        // white copy of the shield arm
-        var pixels = new Color[rightArm.Width * rightArm.Height];
-        rightArm.GetData(pixels);
+        // white copy of the shield
+        var pixels = new Color[raisedShield.Width * raisedShield.Height];
+        raisedShield.GetData(pixels);
         for (int i = 0; i < pixels.Length; i++)
         {
             byte alpha = pixels[i].A;
             pixels[i] = new Color(alpha, alpha, alpha, alpha);
         }
-        shieldOutline = new Texture2D(rightArm.GraphicsDevice, rightArm.Width, rightArm.Height);
+        shieldOutline = new Texture2D(raisedShield.GraphicsDevice, raisedShield.Width, raisedShield.Height);
         shieldOutline.SetData(pixels);
     }
 
@@ -203,6 +308,25 @@ public class KnightSprite
         bobTimer = 0;
         movingDown = false;
         velocity = Vector2.Zero;
+        ClearStatus();
+    }
+
+    /// <summary>
+    /// Empties his hands, fills and lowers the shield, and stops any flashing
+    /// </summary>
+    public void ClearStatus()
+    {
+        Carrying = 0;
+        Shield.Reset();
+        _invulnerableTimer = 0;
+    }
+
+    /// <summary>
+    /// Starts the flashing after a hit, when rocks pass through him
+    /// </summary>
+    public void StartInvulnerability()
+    {
+        _invulnerableTimer = INVULNERABLE_TIME;
     }
 
     /// <summary>
@@ -217,14 +341,14 @@ public class KnightSprite
     }
 
     /// <summary>
-    /// Jumps, if the knight is on the ground
+    /// Jumps, if the knight is on the ground and his shield is down
     /// </summary>
     /// <returns>Whether he jumped</returns>
     public bool Jump()
     {
-        if (!onGround) return false;
+        if (!onGround || Shield.Raised) return false;
 
-        velocity.Y = -JUMP_SPEED;
+        velocity.Y = -JUMP_SPEEDS[_carrying];
         onGround = false;
         return true;
     }
@@ -253,6 +377,8 @@ public class KnightSprite
     {
         float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
         JustLanded = false;
+
+        if (_invulnerableTimer > 0) _invulnerableTimer -= gameTime.ElapsedGameTime.TotalSeconds;
 
         if (Bobbing)
         {
@@ -308,29 +434,29 @@ public class KnightSprite
         DrawPart(spriteBatch, rightLeg, new Vector2(4, 55));
         DrawPart(spriteBatch, body, new Vector2(-52, -46));
         DrawPart(spriteBatch, head, new Vector2(-40, -118));
-        DrawPart(spriteBatch, rightArm, SHIELD_ARM_OFFSET);
+
+        if (Shield.Raised)
+        {
+            DrawTurnedPart(spriteBatch, shoulderPad, RAISED_PAD_CENTER, RAISED_PAD_ANGLE, 1, Tint);
+            DrawTurnedPart(spriteBatch, raisedShield, RAISED_SHIELD_CENTER, RAISED_SHIELD_ANGLE, 1, Tint);
+        }
+        else
+        {
+            DrawPart(spriteBatch, rightArm, SHIELD_ARM_OFFSET);
+        }
     }
 
     /// <summary>
-    /// Draws the glow's halo behind the shield
+    /// Draws the glow's halo behind the raised shield, dimmer as its energy runs down
     /// </summary>
     /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch, using additive blending</param>
     public void DrawShieldHalo(GameTime gameTime, SpriteBatch spriteBatch)
     {
-        float pulse = Pulse(gameTime);
+        float strength = Pulse(gameTime) * (0.3f + 0.7f * Shield.Fraction);
         for (int i = 0; i < HALO_SIZES.Length; i++)
-            DrawShieldGlow(spriteBatch, HALO_SIZES[i], GLOW_COLOR * (HALO_BRIGHTNESS[i] * pulse));
-    }
-
-    /// <summary>
-    /// Draws the glow's shine over the shield
-    /// </summary>
-    /// <param name="gameTime">The game time</param>
-    /// <param name="spriteBatch">The SpriteBatch, using additive blending</param>
-    public void DrawShieldShine(GameTime gameTime, SpriteBatch spriteBatch)
-    {
-        DrawShieldGlow(spriteBatch, 1, GLOW_COLOR * (SHINE_BRIGHTNESS * Pulse(gameTime)));
+            DrawTurnedPart(spriteBatch, shieldOutline, RAISED_SHIELD_CENTER, RAISED_SHIELD_ANGLE, HALO_SIZES[i],
+                           GLOW_COLOR * (HALO_BRIGHTNESS[i] * strength));
     }
 
     /// <summary>
@@ -342,15 +468,19 @@ public class KnightSprite
     }
 
     /// <summary>
-    /// Draws one layer of the glow
+    /// Draws a part turned around its middle, mirrored when the knight faces right
     /// </summary>
     /// <param name="spriteBatch">The SpriteBatch</param>
-    /// <param name="size">Its size compared to the shield</param>
+    /// <param name="texture">The part</param>
+    /// <param name="center">Where its middle goes from Position when he faces left, before scaling</param>
+    /// <param name="angle">How far it turns when he faces left</param>
+    /// <param name="size">Its size compared to the artwork</param>
     /// <param name="color">Its color and brightness</param>
-    private void DrawShieldGlow(SpriteBatch spriteBatch, float size, Color color)
+    private void DrawTurnedPart(SpriteBatch spriteBatch, Texture2D texture, Vector2 center, float angle, float size, Color color)
     {
-        var origin = new Vector2(shieldOutline.Width, shieldOutline.Height) / 2;
-        spriteBatch.Draw(shieldOutline, ShieldCenter, null, color, 0f, origin, Scale * size, Flip, 0f);
+        var origin = new Vector2(texture.Width, texture.Height) / 2;
+        float rotation = FacingRight ? -angle : angle;
+        spriteBatch.Draw(texture, Position + Mirror(center) * Scale, null, color, rotation, origin, Scale * size, Flip, 0f);
     }
 
     /// <summary>
@@ -358,8 +488,18 @@ public class KnightSprite
     /// </summary>
     private void DrawPart(SpriteBatch spriteBatch, Texture2D texture, Vector2 offset)
     {
-        spriteBatch.Draw(texture, Position + PartOffset(texture, offset) * Scale, null, Color.White,
+        spriteBatch.Draw(texture, Position + PartOffset(texture, offset) * Scale, null, Tint,
                          0f, new Vector2(0,0), Scale, Flip, 0f);
+    }
+
+    /// <summary>
+    /// Mirrors an offset from Position when the knight faces right
+    /// </summary>
+    /// <param name="offset">The offset when he faces left</param>
+    /// <returns>The offset now</returns>
+    private Vector2 Mirror(Vector2 offset)
+    {
+        return FacingRight ? new Vector2(-offset.X, offset.Y) : offset;
     }
 
     /// <summary>

@@ -11,19 +11,19 @@ namespace Ashvale;
 public class BoulderSprite
 {
     /// <summary>
-    /// How long each animation frame lasts, in seconds
+    /// Seconds for one full spin
     /// </summary>
-    private const double ANIMATION_SPEED = 0.06;
+    private const double SPIN_TIME = 0.72;
 
     /// <summary>
-    /// How much the 32x32 artwork is scaled up
+    /// How much the rock artwork is scaled, so it is drawn 64 pixels wide
     /// </summary>
-    private const float SCALE = 2;
+    private const float SCALE = 0.5f;
 
     /// <summary>
     /// The collision radius, a little smaller than the artwork
     /// </summary>
-    private const float RADIUS = RockAnimation.FRAME_SIZE / 2f * SCALE * 0.8f;
+    private const float RADIUS = RockAnimation.ART_SIZE / 2f * SCALE * 0.8f;
 
     /// <summary>
     /// How fast gravity pulls the rock down
@@ -40,7 +40,7 @@ public class BoulderSprite
     /// </summary>
     private readonly MathHelper.Random random;
 
-    private readonly RockAnimation animation = new RockAnimation(ANIMATION_SPEED);
+    private readonly RockAnimation animation = new RockAnimation(SPIN_TIME);
 
     private Vector2 position;
 
@@ -76,7 +76,7 @@ public class BoulderSprite
     }
 
     /// <summary>
-    /// Loads the rock sprite sheet
+    /// Loads the rock artwork
     /// </summary>
     /// <param name="content">The ContentManager</param>
     public void LoadContent(ContentManager content)

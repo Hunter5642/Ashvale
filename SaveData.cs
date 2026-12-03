@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
 namespace Ashvale;
 
 /// <summary>
-/// The saved game: the level and lives
+/// The saved game: the level, the lives, and the villagers already safe
 /// </summary>
 public class SaveData
 {
@@ -23,6 +24,11 @@ public class SaveData
     /// How many lives the knight has left
     /// </summary>
     public int Lives { get; set; }
+
+    /// <summary>
+    /// Which of the level's villagers are already through the gate, by their order in the map file
+    /// </summary>
+    public List<int> SafeVillagers { get; set; } = new();
 
     /// <summary>
     /// Whether there is a save file to continue from

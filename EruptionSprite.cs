@@ -10,19 +10,19 @@ namespace Ashvale;
 public class EruptionSprite
 {
     /// <summary>
-    /// How long each animation frame lasts, in seconds
+    /// Seconds for one full spin
     /// </summary>
-    private const double ANIMATION_SPEED = 0.05;
+    private const double SPIN_TIME = 0.6;
 
     /// <summary>
-    /// How much the 32x32 artwork is scaled up
+    /// How much the rock artwork is scaled, so it is drawn 48 pixels wide
     /// </summary>
-    private const float SCALE = 1.5f;
+    private const float SCALE = 0.375f;
 
     /// <summary>
     /// Half the drawn size
     /// </summary>
-    private const float HALF_SIZE = RockAnimation.FRAME_SIZE / 2f * SCALE;
+    private const float HALF_SIZE = RockAnimation.ART_SIZE / 2f * SCALE;
 
 
     /// <summary>
@@ -30,7 +30,7 @@ public class EruptionSprite
     /// </summary>
     private readonly MathHelper.Random random;
 
-    private readonly RockAnimation animation = new RockAnimation(ANIMATION_SPEED);
+    private readonly RockAnimation animation = new RockAnimation(SPIN_TIME);
 
     private Vector2 position;
 
@@ -51,7 +51,7 @@ public class EruptionSprite
     }
 
     /// <summary>
-    /// Loads the rock sprite sheet
+    /// Loads the rock artwork
     /// </summary>
     /// <param name="content">The ContentManager</param>
     public void LoadContent(ContentManager content)

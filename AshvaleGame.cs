@@ -1,4 +1,6 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -20,8 +22,7 @@ public class AshvaleGame : Game
        Controls = 5,
        HowToPlay = 6,
        Story = 7,
-       LevelComplete = 8,
-       Hit = 9
+       LevelComplete = 8
     };
 
     /// <summary>
@@ -46,11 +47,6 @@ public class AshvaleGame : Game
     private static readonly string[] LEVEL_FILES = { "level1.txt", "level2.txt", "level3.txt" };
 
     /// <summary>
-    /// How many villagers have to be rescued to clear a level
-    /// </summary>
-    private const int VILLAGER_GOAL = 5;
-
-    /// <summary>
     /// Lives at the start, and the most the knight can have
     /// </summary>
     private const int STARTING_LIVES = 3;
@@ -63,15 +59,14 @@ public class AshvaleGame : Game
     private const double ERUPTION_INTERVAL = 0.25;
 
     /// <summary>
-    /// Rocks falling at the start, extra rocks per level and per rescue, and the most at once
+    /// Rocks falling at the start, extra rocks per level, and the most at once
     /// </summary>
     private const int STARTING_ROCKS = 3;
     private const int ROCKS_PER_LEVEL = 1;
-    private const int ROCKS_PER_VILLAGER = 1;
     private const int MAX_ROCKS = 8;
 
     /// <summary>
-    /// Rescues needed before the shield power-up appears
+    /// Villagers through the gate before the shield power-up first appears
     /// </summary>
     private const int SHIELD_AFTER_RESCUES = 2;
 
@@ -82,14 +77,9 @@ public class AshvaleGame : Game
     private const double DROP_INTERVAL = 0.75;
 
     /// <summary>
-    /// How fast the knight runs, in pixels per second
+    /// Where the knight starts, in the castle gate's doorway, and his size in play
     /// </summary>
-    private const float MOVE_SPEED = 300;
-
-    /// <summary>
-    /// Where the knight starts, and his size in play
-    /// </summary>
-    private const float KNIGHT_START_X = 80;
+    private const float KNIGHT_START_X = 155;
     private const float PLAY_SCALE = 0.375f;
 
     /// <summary>
@@ -121,6 +111,16 @@ public class AshvaleGame : Game
     /// </summary>
     private static readonly Rectangle MINIMAP = new Rectangle(WINDOW_WIDTH / 2 - 200, 72, 400, 10);
 
+    /// <summary>
+    /// The shield's energy bar, under the minimap
+    /// </summary>
+    private static readonly Rectangle ENERGY_BAR = new Rectangle(WINDOW_WIDTH / 2 - 100, 96, 200, 10);
+
+    /// <summary>
+    /// The castle gate's color on the minimap and its arrow
+    /// </summary>
+    private static readonly Color GATE_COLOR = Color.MediumSeaGreen;
+
     private GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch;
 
@@ -130,7 +130,6 @@ public class AshvaleGame : Game
     /// </summary>
     private SpriteFont medievalSharpSmall;
     private KnightSprite knight;
-    private VillagerSprite villager;
     private BoulderSprite[] boulders;
     private EruptionSprite[] eruptions;
 
@@ -146,6 +145,12 @@ public class AshvaleGame : Game
     /// The level being played
     /// </summary>
     private Tilemap tilemap;
+
+    /// <summary>
+    /// The level's villagers, and the gate they are carried to
+    /// </summary>
+    private VillagerGroup _villagers;
+    private CastleGate _gate;
 
     /// <summary>
     /// The particle effects, drawn by the game between its layers
@@ -193,7 +198,6 @@ public class AshvaleGame : Game
     /// The buttons shown when a level ends
     /// </summary>
     private Button nextLevelButton;
-    private Button tryAgainButton;
     private Button playAgainButton;
     private Button mainMenuButton;
 
@@ -204,7 +208,7 @@ public class AshvaleGame : Game
 
     private string titleText = "Ashvale";
     private string exitText = "Press Esc to exit, M to mute";
-    private string goalText = $"Rescue {VILLAGER_GOAL} villagers to clear the level";
+    private string goalText = "Carry every villager back to the castle gate";
     private string gameOverText = "Game Over";
     private string winText = "You Win!";
 
@@ -216,7 +220,7 @@ public class AshvaleGame : Game
         { "The Road to the Castle",
           "The volcano above Ashvale has woken, and rocks are raining down on the valley.\n" +
           "The villagers were caught out on the road, far from the safety of the castle.\n" +
-          "Climb up to them on the ledges and send them running for the castle gates." },
+          "Climb up to them on the ledges and carry them back to the castle gate." },
         { "The Foothills",
           "The road climbs into the foothills, closer to the volcano.\n" +
           "More villagers are stranded up on the rocks, and the volcano is getting angrier.\n" +
@@ -237,10 +241,11 @@ public class AshvaleGame : Game
     /// </summary>
     private string[,] controls =
     {
-        { "Run left", "Left Arrow or A" },
-        { "Run right", "Right Arrow or D" },
+        { "Run left and right", "Arrow Keys or A and D" },
         { "Jump", "Space" },
         { "Drop through a ledge", "Down Arrow or S" },
+        { "Pick up a villager", "E" },
+        { "Raise the shield", "Up Arrow or W" },
         { "Press a button", "Left Mouse Button" },
         { "Mute the sound", "M" },
         { "Exit the game", "Esc" }
@@ -252,16 +257,16 @@ public class AshvaleGame : Game
     private string[,] howToPlay =
     {
         { "Objective",
-          "Help the knight rescue the villagers stranded at the foot of an erupting volcano." },
+          "Carry the villagers stranded below the volcano back to the castle gate." },
         { "What Happens",
-          "Each level opens with an eruption, and then rocks rain from the sky.\n" +
-          "The villagers wait up on the ledges. Jump up through a ledge to land on it,\n" +
-          "press Down to drop back through, and shelter under one when the rocks come.\n" +
-          $"After {SHIELD_AFTER_RESCUES} rescues a shield appears. Grab it and your shield blocks one rock." },
+          "Rocks rain from the sky. Climb the ledges and press E to pick up a villager.\n" +
+          $"Carry up to {KnightSprite.MaxCarried} at once, but each one slows you down and lowers your jump.\n" +
+          "Hold W to raise your shield. It blocks rocks but drains its energy bar,\n" +
+          "and the spinning shield power-up fills the bar back up." },
         { "Winning and Losing",
-          $"Rescue {VILLAGER_GOAL} villagers to clear a level, and clear all {LEVEL_FILES.Length} levels to win.\n" +
-          $"A falling rock costs a life. You start with {STARTING_LIVES} and earn 1 more per level.\n" +
-          "Your level and lives are saved, so Continue starts your level over." }
+          $"Bring every villager through the gate to clear a level, and clear all {LEVEL_FILES.Length} to win.\n" +
+          "A rock costs a life, and anyone you're carrying runs back to their spot.\n" +
+          $"You start with {STARTING_LIVES} lives and earn 1 more per level. Your progress is saved." }
     };
 
     private State gameState = State.Title;
@@ -273,9 +278,9 @@ public class AshvaleGame : Game
     private int lives;
 
     /// <summary>
-    /// Villagers rescued on this level
+    /// Villagers already safe on the saved level, waiting for Continue to start it
     /// </summary>
-    private int villagersRescued;
+    private List<int> _resumeSafeVillagers = new();
 
     /// <summary>
     /// Whether clearing the level earned an extra life
@@ -289,10 +294,9 @@ public class AshvaleGame : Game
     private double eruptionTimer;
 
     /// <summary>
-    /// Time the knight has been free to move, rocks dropped so far, and the timer between drops
+    /// Time the knight has been free to move, and the timer between rock drops
     /// </summary>
     private double playTimer;
-    private int droppedRocks;
     private double dropTimer;
 
     /// <summary>
@@ -363,11 +367,11 @@ public class AshvaleGame : Game
         beginButton = new Button("Begin", WINDOW_WIDTH / 2, 450);
 
         nextLevelButton = new Button("Next Level", WINDOW_WIDTH / 2, 300);
-        tryAgainButton = new Button("Try Again", WINDOW_WIDTH / 2, 300);
         playAgainButton = new Button("Play Again", WINDOW_WIDTH / 2, 300);
         mainMenuButton = new Button("Main Menu", WINDOW_WIDTH / 2, 390);
 
-        villager = new VillagerSprite(random);
+        _villagers = new VillagerGroup(KnightSprite.MaxCarried);
+        _gate = new CastleGate();
 
         // every rock a level could need
         boulders = new BoulderSprite[MAX_ROCKS];
@@ -389,7 +393,8 @@ public class AshvaleGame : Game
         medievalSharp = Content.Load<SpriteFont>("medievalsharp");
         medievalSharpSmall = Content.Load<SpriteFont>("medievalsharp_small");
         knight.LoadContent(Content);
-        villager.LoadContent(Content);
+        _villagers.LoadContent(Content);
+        _gate.LoadContent(Content);
 
         // first level's road behind the title screen
         LoadLevel(0);
@@ -424,7 +429,7 @@ public class AshvaleGame : Game
             Exit();
 
         // M mutes and unmutes everything
-        if (currentKeyboardState.IsKeyDown(Keys.M) && priorKeyboardState.IsKeyUp(Keys.M))
+        if (Pressed(Keys.M))
         {
             MediaPlayer.IsMuted = !MediaPlayer.IsMuted;
             SoundEffect.MasterVolume = MediaPlayer.IsMuted ? 0 : 1;
@@ -474,12 +479,6 @@ public class AshvaleGame : Game
                 else if (Clicked(mainMenuButton)) ReturnToTitle();
                 break;
 
-            case State.Hit:
-                knight.Update(gameTime, tilemap);
-                if (Clicked(tryAgainButton)) StartLevel();
-                else if (Clicked(mainMenuButton)) ReturnToTitle();
-                break;
-
             case State.GameOver:
             case State.Won:
                 knight.Update(gameTime, tilemap);
@@ -493,6 +492,16 @@ public class AshvaleGame : Game
         priorMouseState = currentMouseState;
 
         base.Update(gameTime);
+    }
+
+    /// <summary>
+    /// Whether a key went down this frame
+    /// </summary>
+    /// <param name="key">The key to check</param>
+    /// <returns>Whether it was just pressed</returns>
+    private bool Pressed(Keys key)
+    {
+        return currentKeyboardState.IsKeyDown(key) && priorKeyboardState.IsKeyUp(key);
     }
 
     /// <summary>
@@ -539,14 +548,15 @@ public class AshvaleGame : Game
     {
         level = 0;
         lives = STARTING_LIVES;
-        SaveGame();
+        _resumeSafeVillagers = new List<int>();
+        SaveGame(_resumeSafeVillagers);
 
         LoadLevel(level);
         gameState = State.Story;
     }
 
     /// <summary>
-    /// Continues the saved game from the start of its level
+    /// Continues the saved game on its level, with the villagers it had already saved
     /// </summary>
     private void ContinueGame()
     {
@@ -561,26 +571,29 @@ public class AshvaleGame : Game
         // keep the saved numbers in range
         level = MathHelper.Clamp(save.Level, 0, LEVEL_FILES.Length - 1);
         lives = MathHelper.Clamp(save.Lives, 1, MAX_LIVES);
+        _resumeSafeVillagers = save.SafeVillagers ?? new List<int>();
 
         LoadLevel(level);
         gameState = State.Story;
     }
 
     /// <summary>
-    /// Writes the level and lives out to the save file
+    /// Writes the level, lives and safe villagers out to the save file
     /// </summary>
-    private void SaveGame()
+    /// <param name="safeVillagers">Which of the level's villagers are safe</param>
+    private void SaveGame(IEnumerable<int> safeVillagers)
     {
         var save = new SaveData
         {
             Level = level,
-            Lives = lives
+            Lives = lives,
+            SafeVillagers = safeVillagers.ToList()
         };
         save.Save();
     }
 
     /// <summary>
-    /// Starts the current level from the beginning
+    /// Starts the current level, with any villagers a saved game had already brought home
     /// </summary>
     private void StartLevel()
     {
@@ -593,8 +606,7 @@ public class AshvaleGame : Game
         knight.Scale = PLAY_SCALE;
         knight.FacingRight = true;
         knight.PlaceOnGround(KNIGHT_START_X);
-
-        villager.MoveToFirstSpot();
+        knight.ClearStatus();
 
         // back to the start, zoomed in on the volcano
         camera.Reset();
@@ -602,15 +614,18 @@ public class AshvaleGame : Game
 
         foreach (var boulder in boulders) boulder.Reset();
         foreach (var eruption in eruptions) eruption.Reset();
-        shield.Reset();
-        knight.ShieldGlowing = false;
 
-        villagersRescued = 0;
+        _villagers.Place(tilemap.VillagerSpots);
+        _villagers.MarkSafe(_resumeSafeVillagers);
+        _resumeSafeVillagers = new List<int>();
+
+        shield.Reset();
+        if (_villagers.SafeCount >= SHIELD_AFTER_RESCUES) ShowShieldPickup();
+
         hasMoved = false;
         eruptedRocks = 0;
         eruptionTimer = 0;
         playTimer = 0;
-        droppedRocks = 0;
         dropTimer = 0;
     }
 
@@ -621,6 +636,11 @@ public class AshvaleGame : Game
     private void UpdatePlaying(GameTime gameTime)
     {
         float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        bool shieldWasRaised = knight.Shield.Raised;
+        bool shieldWasLockedOut = knight.Shield.LockedOut;
+
+        // each villager carried slows him down
+        knight.Carrying = _villagers.CarriedCount;
 
         // opening eruption, one rock at a time
         if (eruptedRocks < eruptions.Length)
@@ -642,61 +662,33 @@ public class AshvaleGame : Game
         else
         {
             playTimer += gameTime.ElapsedGameTime.TotalSeconds;
-
-            // run left or right
-            if (currentKeyboardState.IsKeyDown(Keys.Left) || currentKeyboardState.IsKeyDown(Keys.A))
-            {
-                knight.Position += new Vector2(-MOVE_SPEED * t, 0);
-                knight.FacingRight = false;
-                hasMoved = true;
-            }
-            if (currentKeyboardState.IsKeyDown(Keys.Right) || currentKeyboardState.IsKeyDown(Keys.D))
-            {
-                knight.Position += new Vector2(MOVE_SPEED * t, 0);
-                knight.FacingRight = true;
-                hasMoved = true;
-            }
-            if (currentKeyboardState.IsKeyDown(Keys.Space) && priorKeyboardState.IsKeyUp(Keys.Space))
-            {
-                if (knight.Jump()) jumpSound.Play();
-                hasMoved = true;
-            }
-
-            // drop through a ledge
-            bool downPressed = currentKeyboardState.IsKeyDown(Keys.Down) || currentKeyboardState.IsKeyDown(Keys.S);
-            bool downWasPressed = priorKeyboardState.IsKeyDown(Keys.Down) || priorKeyboardState.IsKeyDown(Keys.S);
-            if (downPressed && !downWasPressed)
-            {
-                knight.DropThrough();
-                hasMoved = true;
-            }
-
+            HandlePlayerInput(t);
             camera.Follow(knight.Position.X, gameTime);
         }
 
         // drop rocks until enough are falling
-        if (playTimer > DROP_DELAY && droppedRocks < RocksAllowed())
+        int rocksFalling = boulders.Count(boulder => boulder.Active);
+        if (playTimer > DROP_DELAY && rocksFalling < RocksAllowed())
         {
             dropTimer += gameTime.ElapsedGameTime.TotalSeconds;
-            if (droppedRocks == 0 || dropTimer > DROP_INTERVAL)
+            if (rocksFalling == 0 || dropTimer > DROP_INTERVAL)
             {
-                boulders[droppedRocks].FallFromSky(camera.ViewLeft, camera.ViewRight);
+                boulders.First(boulder => !boulder.Active).FallFromSky(camera.ViewLeft, camera.ViewRight);
 
-                // rocks added by rescues come with a rumble
-                if (droppedRocks >= STARTING_ROCKS + level * ROCKS_PER_LEVEL)
+                // rocks added by villagers come with a rumble
+                if (rocksFalling >= LevelStartingRocks)
                 {
                     embers.Burst(NearestVolcanoMouth());
                     eruptionSound.Play(0.5f, 0, 0);
                     camera.Shake(3, 0.25f);
                 }
 
-                droppedRocks++;
                 dropTimer = 0;
             }
         }
 
         knight.Update(gameTime, tilemap);
-        villager.Update(gameTime);
+        _villagers.Update(gameTime, knight.CarryPoint);
         foreach (var boulder in boulders) boulder.Update(gameTime, tilemap);
         foreach (var eruption in eruptions) eruption.Update(gameTime);
         shield.Update(gameTime);
@@ -708,92 +700,220 @@ public class AshvaleGame : Game
         foreach (var boulder in boulders)
             if (boulder.Landed) SmashRock(boulder);
 
-        // rescue the villager
-        if (knight.Bounds.CollidesWith(villager.Bounds))
+        // let the carried villagers through the gate
+        if (_villagers.CarriedCount > 0 && knight.Bounds.CollidesWith(_gate.Bounds))
         {
-            villagersRescued++;
-            sparkles.Burst(villager.Center, Color.Gold);
-            if (villagersRescued >= VILLAGER_GOAL)
-            {
-                villager.Rescued = true;
-                CompleteLevel();
-                return;
-            }
-            rescueSound.Play();
-            villager.MoveToRandomSpot(knight.Bounds, tilemap);
-
-            // shield power-up appears
-            if (villagersRescued == SHIELD_AFTER_RESCUES)
-            {
-                shield.Appear(knight.Bounds, villager.Position, tilemap);
-                sparkles.Burst(shield.Position, Color.LightSkyBlue);
-            }
+            DeliverVillagers();
+            if (gameState != State.Playing) return;
         }
 
-        // pick up the shield power-up
-        if (shield.Waiting && knight.Bounds.CollidesWith(shield.Bounds))
+        // pick up the shield power-up, and bring it back a while later
+        if (shield.Waiting && knight.Bounds.CollidesWith(shield.Bounds)) PickUpShieldPowerUp();
+        if (shield.ReadyToReturn) ShowShieldPickup();
+
+        // rocks pass through him while he flashes after a hit
+        if (!knight.Invulnerable)
         {
-            shield.PickUp();
-            knight.ShieldGlowing = true;
-            sparkles.Burst(shield.Position, Color.Gold);
-            sparkles.Burst(knight.ShieldCenter, Color.LightSkyBlue);
-            rescueSound.Play(0.7f, 0.5f, 0);
+            CheckRockHits();
+            if (gameState != State.Playing) return;
         }
 
-        // a falling rock costs a life
-        bool blocked = false;
+        PlayShieldSounds(shieldWasRaised, shieldWasLockedOut);
+    }
+
+    /// <summary>
+    /// Runs, jumps, drops, raises the shield and picks up villagers from the keyboard
+    /// </summary>
+    /// <param name="t">Seconds since the last update</param>
+    private void HandlePlayerInput(float t)
+    {
+        // run left or right
+        if (currentKeyboardState.IsKeyDown(Keys.Left) || currentKeyboardState.IsKeyDown(Keys.A))
+        {
+            knight.Position += new Vector2(-knight.RunSpeed * t, 0);
+            knight.FacingRight = false;
+            hasMoved = true;
+        }
+        if (currentKeyboardState.IsKeyDown(Keys.Right) || currentKeyboardState.IsKeyDown(Keys.D))
+        {
+            knight.Position += new Vector2(knight.RunSpeed * t, 0);
+            knight.FacingRight = true;
+            hasMoved = true;
+        }
+        if (Pressed(Keys.Space))
+        {
+            if (knight.Jump()) jumpSound.Play();
+            hasMoved = true;
+        }
+
+        // drop through a ledge
+        bool downPressed = currentKeyboardState.IsKeyDown(Keys.Down) || currentKeyboardState.IsKeyDown(Keys.S);
+        bool downWasPressed = priorKeyboardState.IsKeyDown(Keys.Down) || priorKeyboardState.IsKeyDown(Keys.S);
+        if (downPressed && !downWasPressed)
+        {
+            knight.DropThrough();
+            hasMoved = true;
+        }
+
+        // hold the shield over his head
+        bool shieldHeld = currentKeyboardState.IsKeyDown(Keys.Up) || currentKeyboardState.IsKeyDown(Keys.W);
+        knight.Shield.Update(t, shieldHeld);
+        if (shieldHeld) hasMoved = true;
+
+        if (Pressed(Keys.E))
+        {
+            PickUpVillager();
+            hasMoved = true;
+        }
+    }
+
+    /// <summary>
+    /// Puts the villager the knight is touching on his back, if he has room
+    /// </summary>
+    private void PickUpVillager()
+    {
+        VillagerSprite villager = _villagers.FindInReach(knight.Bounds);
+        if (villager == null) return;
+
+        if (!_villagers.PickUp(villager))
+        {
+            // hands full
+            clickSound.Play(0.5f, -1f, 0);
+            return;
+        }
+
+        sparkles.Burst(villager.Center, Color.Gold);
+        rescueSound.Play(0.6f, -0.3f, 0);
+    }
+
+    /// <summary>
+    /// Lets the carried villagers through the gate, and clears the level once everyone is safe
+    /// </summary>
+    private void DeliverVillagers()
+    {
+        _villagers.DeliverCarried();
+        sparkles.Burst(_gate.Center, Color.Gold);
+
+        if (_villagers.AllSafe)
+        {
+            CompleteLevel();
+            return;
+        }
+
+        rescueSound.Play();
+        if (!shield.HasAppeared && _villagers.SafeCount >= SHIELD_AFTER_RESCUES) ShowShieldPickup();
+        SaveGame(_villagers.SafeIndices);
+    }
+
+    /// <summary>
+    /// Puts the shield power-up over a ledge, with a sparkle so it gets noticed
+    /// </summary>
+    private void ShowShieldPickup()
+    {
+        shield.Appear(knight.Bounds, tilemap);
+        sparkles.Burst(shield.Position, Color.LightSkyBlue);
+    }
+
+    /// <summary>
+    /// Takes the shield power-up, filling the shield's energy
+    /// </summary>
+    private void PickUpShieldPowerUp()
+    {
+        shield.PickUp();
+        knight.Shield.Refill();
+        sparkles.Burst(shield.Position, Color.Gold);
+        sparkles.Burst(knight.ShieldCenter, Color.LightSkyBlue);
+        rescueSound.Play(0.7f, 0.5f, 0);
+    }
+
+    /// <summary>
+    /// Smashes rocks on the raised shield, and costs a life for a rock that hits the knight
+    /// </summary>
+    private void CheckRockHits()
+    {
         foreach (var boulder in boulders)
         {
-            if (boulder.Active && knight.Bounds.CollidesWith(boulder.Bounds))
+            if (!boulder.Active) continue;
+
+            // a rock that hits anyone on his back hits him too
+            bool hitsKnight = knight.Bounds.CollidesWith(boulder.Bounds) || _villagers.CarriedHitBy(boulder.Bounds);
+            bool inShieldReach = hitsKnight || knight.RaisedShieldBounds.CollidesWith(boulder.Bounds);
+            if (inShieldReach && knight.Shield.TryBlock())
             {
-                // the glowing shield blocks the hit
-                if (knight.ShieldGlowing || blocked)
-                {
-                    if (!blocked) BreakShield();
-                    blocked = true;
-                    SmashRock(boulder);
-                    continue;
-                }
+                BlockRock(boulder);
+                continue;
+            }
 
-                MediaPlayer.Volume = MUSIC_DUCKED_VOLUME;
-                hitSound.Play();
-
-                Vector2 knightCenter = knight.Bounds.Center;
-                explosions.PlaceExplosion(knightCenter);
-                debris.Burst(knightCenter);
-                camera.Shake(6, 0.4f);
-                ZoomInOnKnight();
-
-                // game over with no lives left
-                lives--;
-                if (lives > 0)
-                {
-                    gameState = State.Hit;
-                    SaveGame();
-                }
-                else
-                {
-                    gameState = State.GameOver;
-                    SaveData.Delete();
-                }
+            if (hitsKnight)
+            {
+                HitKnight(boulder);
                 return;
             }
         }
     }
 
     /// <summary>
-    /// Uses up the shield's glow after it blocks a rock
+    /// Smashes a rock on the raised shield with a clang
     /// </summary>
-    private void BreakShield()
+    /// <param name="boulder">The rock that hit the shield</param>
+    private void BlockRock(BoulderSprite boulder)
     {
-        sparkles.Burst(knight.ShieldCenter, Color.LightSkyBlue);
+        sparkles.Burst(boulder.Position, Color.LightSkyBlue);
         camera.Shake(4, 0.3f);
         hitSound.Play(0.6f, 0.6f, 0);
-        knight.ShieldGlowing = false;
+        SmashRock(boulder);
     }
 
     /// <summary>
-    /// Smashes a rock into chips and dust and drops it again
+    /// Costs a life, sends the carried villagers back and takes away the rocks they added,
+    /// or ends the game on the last life
+    /// </summary>
+    /// <param name="boulder">The rock that hit him</param>
+    private void HitKnight(BoulderSprite boulder)
+    {
+        hitSound.Play();
+
+        Vector2 knightCenter = knight.Bounds.Center;
+        explosions.PlaceExplosion(knightCenter);
+        debris.Burst(knightCenter);
+        camera.Shake(6, 0.4f);
+
+        // anyone he was carrying is knocked off his back and runs back to where they were found
+        if (_villagers.CarriedCount > 0) sparkles.Burst(knight.CarryPoint, Color.Gold);
+        foreach (VillagerSprite villager in _villagers.SendCarriedHome())
+            sparkles.Burst(villager.Center, Color.Gold);
+
+        SmashRock(boulder);
+        RemoveExtraRocks();
+
+        lives--;
+        if (lives <= 0)
+        {
+            MediaPlayer.Volume = MUSIC_DUCKED_VOLUME;
+            ZoomInOnKnight();
+            gameState = State.GameOver;
+            SaveData.Delete();
+            return;
+        }
+
+        knight.StartInvulnerability();
+        SaveGame(_villagers.SafeIndices);
+    }
+
+    /// <summary>
+    /// Plays a sound when the shield goes up, and another when its energy runs out
+    /// </summary>
+    /// <param name="wasRaised">Whether it was up at the start of the update</param>
+    /// <param name="wasLockedOut">Whether it was locked at the start of the update</param>
+    private void PlayShieldSounds(bool wasRaised, bool wasLockedOut)
+    {
+        if (knight.Shield.Raised && !wasRaised) clickSound.Play(0.6f, -0.5f, 0);
+        if (knight.Shield.LockedOut && !wasLockedOut) hitSound.Play(0.4f, -0.8f, 0);
+    }
+
+    /// <summary>
+    /// Smashes a rock into chips and dust, then drops it again, or takes it out of play if more
+    /// rocks are falling than the volcano wants (after a hit sends villagers back)
     /// </summary>
     /// <param name="boulder">The rock to smash</param>
     private void SmashRock(BoulderSprite boulder)
@@ -801,7 +921,25 @@ public class AshvaleGame : Game
         debris.Burst(boulder.Position);
         dust.Burst(boulder.Position);
         camera.Shake(1.5f, 0.15f);
-        boulder.FallFromSky(camera.ViewLeft, camera.ViewRight);
+
+        int otherRocksFalling = boulders.Count(other => other.Active && other != boulder);
+        if (otherRocksFalling < RocksAllowed()) boulder.FallFromSky(camera.ViewLeft, camera.ViewRight);
+        else boulder.Reset();
+    }
+
+    /// <summary>
+    /// Breaks up rocks in the sky, highest first, until no more are falling than the volcano wants
+    /// </summary>
+    private void RemoveExtraRocks()
+    {
+        int extraRocks = boulders.Count(boulder => boulder.Active) - RocksAllowed();
+        var highestFirst = boulders.Where(boulder => boulder.Active).OrderBy(boulder => boulder.Position.Y);
+
+        foreach (var boulder in highestFirst.Take(extraRocks))
+        {
+            dust.Burst(boulder.Position);
+            boulder.Reset();
+        }
     }
 
     /// <summary>
@@ -825,17 +963,24 @@ public class AshvaleGame : Game
         level++;
         gainedLife = lives < MAX_LIVES;
         lives = System.Math.Min(lives + 1, MAX_LIVES);
-        SaveGame();
+        SaveGame(Enumerable.Empty<int>());
     }
 
     /// <summary>
-    /// How many rocks should be falling right now
+    /// Rocks falling at the start of this level
+    /// </summary>
+    private int LevelStartingRocks => STARTING_ROCKS + level * ROCKS_PER_LEVEL;
+
+    /// <summary>
+    /// How many rocks should be falling right now: one more for every villager who is safe, and
+    /// half as many for the ones being carried
     /// </summary>
     /// <returns>The number of rocks</returns>
     private int RocksAllowed()
     {
-        return System.Math.Min(STARTING_ROCKS + level * ROCKS_PER_LEVEL + villagersRescued * ROCKS_PER_VILLAGER,
-                               MAX_ROCKS);
+        // a safe villager is worth 2 points, a carried one 1, and every 2 points adds a rock
+        int points = _villagers.SafeCount * 2 + _villagers.CarriedCount;
+        return System.Math.Min(LevelStartingRocks + points / 2, MAX_ROCKS);
     }
 
     /// <summary>
@@ -884,7 +1029,7 @@ public class AshvaleGame : Game
 
         // world first, then the menus and text on top
         if (gameState is State.Title or State.Playing or State.GameOver or State.Won
-                      or State.LevelComplete or State.Hit)
+                      or State.LevelComplete)
             DrawScene(gameTime);
 
         _spriteBatch.Begin();
@@ -922,19 +1067,24 @@ public class AshvaleGame : Game
                 DrawCenteredText(medievalSharpSmall, $"Level {level + 1} of {LEVEL_FILES.Length}", 70, Color.Gold);
                 DrawCenteredText(medievalSharp, story[level, 0], 110, Color.Gold);
                 DrawCenteredText(medievalSharpSmall, story[level, 1], 220, Color.White);
-                DrawCenteredText(medievalSharpSmall, $"Lives: {lives}", 370, Color.White);
+                string resuming = _resumeSafeVillagers.Count > 0
+                    ? $"   Villagers already safe: {_resumeSafeVillagers.Count}"
+                    : "";
+                DrawCenteredText(medievalSharpSmall, $"Lives: {lives}{resuming}", 370, Color.White);
                 DrawButton(beginButton);
                 break;
 
             case State.Playing:
                 if (hasMoved)
                     DrawCenteredText(medievalSharp,
-                        $"Level {level + 1}   Villagers: {villagersRescued} / {VILLAGER_GOAL}   Lives: {lives}",
+                        $"Level {level + 1}   Villagers Safe: {_villagers.SafeCount} / {_villagers.Count}   Lives: {lives}",
                         20, Color.Gold);
                 else
                     DrawCenteredText(medievalSharp, goalText, 20, Color.White);
                 DrawMinimap();
-                DrawVillagerPointer(gameTime);
+                DrawEnergyBar();
+                DrawPointer(gameTime);
+                DrawPickUpPrompt();
                 break;
 
             case State.LevelComplete:
@@ -943,14 +1093,6 @@ public class AshvaleGame : Game
                 if (gainedLife)
                     DrawCenteredText(medievalSharpSmall, "You earned an extra life!", 228, Color.White);
                 DrawButton(nextLevelButton);
-                DrawButton(mainMenuButton);
-                break;
-
-            case State.Hit:
-                DrawOverlay(Color.Black * 0.6f);
-                DrawCenteredText(medievalSharp, "You were hit!", 170, Color.OrangeRed);
-                DrawCenteredText(medievalSharpSmall, $"Lives left: {lives}", 228, Color.White);
-                DrawButton(tryAgainButton);
                 DrawButton(mainMenuButton);
                 break;
 
@@ -1003,10 +1145,11 @@ public class AshvaleGame : Game
 
         embers.Draw(gameTime);
 
-        // pixel art layer: tilemap and villager
-        _spriteBatch.Begin(transformMatrix: camera.GetTransform(), samplerState: SamplerState.PointClamp);
+        // tile layer: tilemap, gate and villagers, with the carried ones behind the knight
+        _spriteBatch.Begin(transformMatrix: camera.GetTransform(), samplerState: SamplerState.LinearClamp);
         tilemap.Draw(gameTime, _spriteBatch);
-        if (inPlay) villager.Draw(gameTime, _spriteBatch);
+        _gate.Draw(_spriteBatch);
+        if (inPlay) _villagers.Draw(gameTime, _spriteBatch);
         _spriteBatch.End();
 
         // 3D shield power-up, behind the knight
@@ -1016,9 +1159,8 @@ public class AshvaleGame : Game
             shield.Draw(camera.GetTransform(), Graphics3D.Projection(GraphicsDevice.Viewport));
         }
 
-        // glow halo behind the knight
-        bool glowing = inPlay && knight.ShieldGlowing;
-        if (glowing)
+        // glow halo behind the raised shield
+        if (inPlay && knight.Shield.Raised)
         {
             _spriteBatch.Begin(transformMatrix: camera.GetTransform(), blendState: BlendState.Additive);
             knight.DrawShieldHalo(gameTime, _spriteBatch);
@@ -1032,14 +1174,6 @@ public class AshvaleGame : Game
         knight.Draw(gameTime, _spriteBatch);
         _spriteBatch.End();
 
-        // glow shine over the shield
-        if (glowing)
-        {
-            _spriteBatch.Begin(transformMatrix: camera.GetTransform(), blendState: BlendState.Additive);
-            knight.DrawShieldShine(gameTime, _spriteBatch);
-            _spriteBatch.End();
-        }
-
         dust.Draw(gameTime);
         debris.Draw(gameTime);
         explosions.Draw(gameTime);
@@ -1048,7 +1182,7 @@ public class AshvaleGame : Game
     }
 
     /// <summary>
-    /// Draws the minimap, with marks for the knight, villager and shield power-up
+    /// Draws the minimap, with marks for the gate, the waiting villagers, the shield power-up and the knight
     /// </summary>
     private void DrawMinimap()
     {
@@ -1060,39 +1194,82 @@ public class AshvaleGame : Game
                                  (int)(WINDOW_WIDTH * toMap), MINIMAP.Height);
         _spriteBatch.Draw(whitePixel, view, Color.White * 0.25f);
 
-        if (shield.Waiting)
-        {
-            int shieldX = MINIMAP.X + (int)(shield.Position.X * toMap);
-            _spriteBatch.Draw(whitePixel, new Rectangle(shieldX - 3, MINIMAP.Y - 3, 6, MINIMAP.Height + 6), Color.LightSkyBlue);
-        }
-
-        int villagerX = MINIMAP.X + (int)(villager.Position.X * toMap);
-        _spriteBatch.Draw(whitePixel, new Rectangle(villagerX - 3, MINIMAP.Y - 3, 6, MINIMAP.Height + 6), Color.Gold);
+        DrawMinimapMark(_gate.Center.X, toMap, GATE_COLOR);
+        if (shield.Waiting) DrawMinimapMark(shield.Position.X, toMap, Color.LightSkyBlue);
+        foreach (VillagerSprite villager in _villagers.Waiting) DrawMinimapMark(villager.Position.X, toMap, Color.Gold);
 
         int knightX = MINIMAP.X + (int)(knight.Position.X * toMap);
         _spriteBatch.Draw(whitePixel, new Rectangle(knightX - 2, MINIMAP.Y - 5, 4, MINIMAP.Height + 10), Color.White);
     }
 
     /// <summary>
-    /// Draws an arrow at the edge of the screen pointing to an off-screen villager
+    /// Draws one mark on the minimap
+    /// </summary>
+    /// <param name="worldX">Where the thing is in the world</param>
+    /// <param name="toMap">How much smaller the minimap is than the world</param>
+    /// <param name="color">The mark's color</param>
+    private void DrawMinimapMark(float worldX, float toMap, Color color)
+    {
+        int x = MINIMAP.X + (int)(worldX * toMap);
+        _spriteBatch.Draw(whitePixel, new Rectangle(x - 3, MINIMAP.Y - 3, 6, MINIMAP.Height + 6), color);
+    }
+
+    /// <summary>
+    /// Draws the shield's energy bar, red while it is locked after running out
+    /// </summary>
+    private void DrawEnergyBar()
+    {
+        ShieldEnergy energy = knight.Shield;
+
+        _spriteBatch.Draw(whitePixel, ENERGY_BAR, Color.Black * 0.5f);
+        var fill = new Rectangle(ENERGY_BAR.X, ENERGY_BAR.Y, (int)(ENERGY_BAR.Width * energy.Fraction), ENERGY_BAR.Height);
+        _spriteBatch.Draw(whitePixel, fill, energy.LockedOut ? Color.OrangeRed : Color.LightSkyBlue);
+
+        string label = "Shield";
+        Vector2 size = medievalSharpSmall.MeasureString(label);
+        var position = new Vector2(ENERGY_BAR.X - size.X - 12, ENERGY_BAR.Center.Y - size.Y / 2);
+        DrawShadowedText(medievalSharpSmall, label, position, Color.White);
+    }
+
+    /// <summary>
+    /// Draws an arrow at the edge of the screen pointing off screen: to the gate when the knight's
+    /// hands are full or nobody is left waiting, otherwise to the nearest waiting villager
     /// </summary>
     /// <param name="gameTime">The game time</param>
-    private void DrawVillagerPointer(GameTime gameTime)
+    private void DrawPointer(GameTime gameTime)
     {
-        if (villager.Rescued) return;
+        VillagerSprite nearest = _villagers.NearestWaiting(knight.Position.X);
+        bool toGate = _villagers.CarriedCount > 0 && (_villagers.HandsFull || nearest == null);
+        if (!toGate && nearest == null) return;
 
-        bool left = villager.Position.X < camera.ViewLeft;
-        bool right = villager.Position.X > camera.ViewRight;
+        Vector2 target = toGate ? _gate.Center : nearest.Center;
+        bool left = target.X < camera.ViewLeft;
+        bool right = target.X > camera.ViewRight;
         if (!left && !right) return;
 
         string arrow = left ? "<" : ">";
         Vector2 size = medievalSharp.MeasureString(arrow);
         float nudge = 6 * (float)System.Math.Sin(gameTime.TotalGameTime.TotalSeconds * 6);
         float x = left ? 20 + nudge : WINDOW_WIDTH - 20 - size.X - nudge;
-        var position = new Vector2(x, villager.Center.Y - size.Y / 2);
+        var position = new Vector2(x, target.Y - size.Y / 2);
 
-        _spriteBatch.DrawString(medievalSharp, arrow, position + new Vector2(3, 3), Color.Black * 0.75f);
-        _spriteBatch.DrawString(medievalSharp, arrow, position, Color.Gold);
+        DrawShadowedText(medievalSharp, arrow, position, toGate ? GATE_COLOR : Color.Gold);
+    }
+
+    /// <summary>
+    /// Shows "Press E" over a villager the knight is touching, or "Hands full" if he can't carry more
+    /// </summary>
+    private void DrawPickUpPrompt()
+    {
+        VillagerSprite villager = _villagers.FindInReach(knight.Bounds);
+        if (villager == null) return;
+
+        string prompt = _villagers.HandsFull ? "Hands full" : "Press E";
+
+        // just over the villager's head, on screen
+        Vector2 above = Vector2.Transform(villager.Position - new Vector2(0, 70), camera.GetTransform());
+        Vector2 size = medievalSharpSmall.MeasureString(prompt);
+        DrawShadowedText(medievalSharpSmall, prompt, above - new Vector2(size.X / 2, size.Y), Color.White);
     }
 
     /// <summary>
@@ -1102,8 +1279,8 @@ public class AshvaleGame : Game
     {
         float actionX = 330;
         float keyX = 650;
-        float y = 130;
-        float rowHeight = medievalSharpSmall.LineSpacing + 12;
+        float y = 115;
+        float rowHeight = medievalSharpSmall.LineSpacing + 8;
 
         _spriteBatch.DrawString(medievalSharpSmall, "Action", new Vector2(actionX, y), Color.Gold);
         _spriteBatch.DrawString(medievalSharpSmall, "Key", new Vector2(keyX, y), Color.Gold);
@@ -1155,10 +1332,21 @@ public class AshvaleGame : Game
         foreach (string line in text.Split('\n'))
         {
             Vector2 size = font.MeasureString(line);
-            Vector2 position = new Vector2((WINDOW_WIDTH - size.X) / 2, y);
-            _spriteBatch.DrawString(font, line, position + new Vector2(3, 3), Color.Black * 0.75f);
-            _spriteBatch.DrawString(font, line, position, color);
+            DrawShadowedText(font, line, new Vector2((WINDOW_WIDTH - size.X) / 2, y), color);
             y += font.LineSpacing;
         }
+    }
+
+    /// <summary>
+    /// Draws text with a drop shadow
+    /// </summary>
+    /// <param name="font">The font to draw the text in</param>
+    /// <param name="text">The text</param>
+    /// <param name="position">Where its top-left corner goes</param>
+    /// <param name="color">The color to draw the text in</param>
+    private void DrawShadowedText(SpriteFont font, string text, Vector2 position, Color color)
+    {
+        _spriteBatch.DrawString(font, text, position + new Vector2(3, 3), Color.Black * 0.75f);
+        _spriteBatch.DrawString(font, text, position, color);
     }
 }

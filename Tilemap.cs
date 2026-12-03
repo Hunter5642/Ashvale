@@ -13,14 +13,21 @@ namespace Ashvale;
 public class Tilemap
 {
     /// <summary>
-    /// How much the 16 pixel tiles are scaled up
+    /// How much the 80 pixel tiles are scaled, so each one is 40 pixels in the world. The art is
+    /// twice the size it's drawn at so it stays sharp when the camera zooms in
     /// </summary>
-    public const float SCALE = 2.5f;
+    public const float SCALE = 0.5f;
 
     /// <summary>
     /// How far below a tile's top something still lands on it
     /// </summary>
     public const float LANDING_TOLERANCE = 1;
+
+    /// <summary>
+    /// The number that marks where a villager waits in a map file. It isn't a tile, so the spot
+    /// is left empty
+    /// </summary>
+    private const int VILLAGER_SPOT = 6;
 
     /// <summary>
     /// The tile size and the map size
@@ -46,6 +53,16 @@ public class Tilemap
     /// The map file's name
     /// </summary>
     private string _filename;
+
+    /// <summary>
+    /// Where the villagers wait, in the order the map file lists them
+    /// </summary>
+    private readonly List<Vector2> _villagerSpots = new();
+
+    /// <summary>
+    /// Where each villager's feet go, in the order the map file lists them
+    /// </summary>
+    public IReadOnlyList<Vector2> VillagerSpots => _villagerSpots;
 
     /// <summary>
     /// A tile's width in the world
@@ -113,12 +130,21 @@ public class Tilemap
 
         // the map, one line per row
         _map = new int[_mapWidth * _mapHeight];
+        _villagerSpots.Clear();
         for (int y = 0; y < _mapHeight; y++)
         {
             var row = lines[3 + y].Split(',');
             for (int x = 0; x < _mapWidth; x++)
             {
-                _map[y * _mapWidth + x] = int.Parse(row[x]);
+                int tile = int.Parse(row[x]);
+                if (tile == VILLAGER_SPOT)
+                {
+                    // feet on the tile below
+                    _villagerSpots.Add(new Vector2(x * TileWidth + TileWidth / 2, (y + 1) * TileHeight));
+                    tile = 0;
+                }
+
+                _map[y * _mapWidth + x] = tile;
             }
         }
     }

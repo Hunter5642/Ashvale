@@ -27,6 +27,11 @@
     <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The unit tests are their own project, run with dotnet test in Ashvale.Tests -->
+    <Compile Remove="Ashvale.Tests/**" />
+    <None Remove="Ashvale.Tests/**" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The level maps are read straight from the Content folder, so they are copied next to the game -->
     <None Update="Content/level*.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

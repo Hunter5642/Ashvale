@@ -36,10 +36,14 @@ public class ShieldPickup
     private const float PICKUP_RADIUS = 28;
 
     /// <summary>
-    /// How far it appears from the knight and the villager
+    /// How far it appears from the knight, and from the spot it was last picked up at
     /// </summary>
-    private const float MIN_KNIGHT_DISTANCE = 300;
-    private const float MIN_VILLAGER_DISTANCE = 200;
+    private const float MIN_DISTANCE = 300;
+
+    /// <summary>
+    /// Seconds after it is picked up before it appears again somewhere else
+    /// </summary>
+    private const float RETURN_TIME = 20;
 
     /// <summary>
     /// How many spots to try before settling for the last one
@@ -64,9 +68,24 @@ public class ShieldPickup
     private float timer;
 
     /// <summary>
+    /// Time left before it appears again
+    /// </summary>
+    private float _returnTimer;
+
+    /// <summary>
     /// Whether the shield is waiting to be picked up
     /// </summary>
     public bool Waiting { get; private set; }
+
+    /// <summary>
+    /// Whether the shield has appeared yet this level
+    /// </summary>
+    public bool HasAppeared { get; private set; }
+
+    /// <summary>
+    /// Whether it has been gone long enough to appear again
+    /// </summary>
+    public bool ReadyToReturn => HasAppeared && !Waiting && _returnTimer <= 0;
 
     /// <summary>
     /// The middle of the shield
@@ -97,50 +116,58 @@ public class ShieldPickup
     }
 
     /// <summary>
-    /// Hides the shield
+    /// Hides the shield until it first appears in a level
     /// </summary>
     public void Reset()
     {
         Waiting = false;
+        HasAppeared = false;
+        _returnTimer = 0;
     }
 
     /// <summary>
-    /// Puts the shield over a random ledge, away from the knight and the villager
+    /// Puts the shield over a random ledge, away from the knight and from where it last was
     /// </summary>
     /// <param name="knight">The knight's bounding box</param>
-    /// <param name="villager">Where the villager is standing</param>
     /// <param name="tilemap">The level</param>
-    public void Appear(BoundingRectangle knight, Vector2 villager, Tilemap tilemap)
+    public void Appear(BoundingRectangle knight, Tilemap tilemap)
     {
         var ledges = tilemap.FindLedgeSpots();
+        Vector2 lastSpot = position + new Vector2(0, HOVER_HEIGHT);
         Vector2 spot = ledges[0];
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++)
         {
             spot = ledges[random.Next(ledges.Count)];
-            if (Math.Abs(spot.X - knight.Center.X) >= MIN_KNIGHT_DISTANCE
-                && Math.Abs(spot.X - villager.X) >= MIN_VILLAGER_DISTANCE) break;
+            bool awayFromKnight = Math.Abs(spot.X - knight.Center.X) >= MIN_DISTANCE;
+            bool awayFromLastSpot = !HasAppeared || Math.Abs(spot.X - lastSpot.X) >= MIN_DISTANCE;
+            if (awayFromKnight && awayFromLastSpot) break;
         }
 
         position = spot - new Vector2(0, HOVER_HEIGHT);
         timer = 0;
         Waiting = true;
+        HasAppeared = true;
     }
 
     /// <summary>
-    /// Picks the shield up
+    /// Picks the shield up, starting the wait before it appears again
     /// </summary>
     public void PickUp()
     {
         Waiting = false;
+        _returnTimer = RETURN_TIME;
     }
 
     /// <summary>
-    /// Spins and bobs the shield
+    /// Spins and bobs the shield, or counts down to its return
     /// </summary>
     /// <param name="gameTime">The game time</param>
     public void Update(GameTime gameTime)
     {
-        timer += (float)gameTime.ElapsedGameTime.TotalSeconds;
+        float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
+
+        if (Waiting) timer += t;
+        else if (_returnTimer > 0) _returnTimer -= t;
     }
 
     /// <summary>

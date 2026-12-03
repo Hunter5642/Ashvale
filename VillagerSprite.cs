@@ -1,20 +1,29 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Ashvale.Collisions;
 
 namespace Ashvale;
 
 /// <summary>
-/// A villager waiting to be rescued
+/// Where a villager is in being rescued
+/// </summary>
+public enum VillagerState
+{
+    Waiting,
+    Carried,
+    Safe
+}
+
+/// <summary>
+/// A villager stranded on the road or a ledge, waiting to be carried to the castle
 /// </summary>
 public class VillagerSprite
 {
     /// <summary>
     /// The size of one frame in the sprite sheet
     /// </summary>
-    private const int FRAME_WIDTH = 16;
-    private const int FRAME_HEIGHT = 24;
+    private const int FRAME_WIDTH = 83;
+    private const int FRAME_HEIGHT = 133;
 
     /// <summary>
     /// How many frames the waving animation has
@@ -22,134 +31,112 @@ public class VillagerSprite
     private const int FRAME_COUNT = 2;
 
     /// <summary>
+    /// The frame with both arms up, used while being carried
+    /// </summary>
+    private const int CARRIED_FRAME = 1;
+
+    /// <summary>
     /// How long each animation frame lasts, in seconds
     /// </summary>
     private const double ANIMATION_SPEED = 0.4;
 
     /// <summary>
-    /// How much the artwork is scaled up, the same as the tiles
+    /// How much the artwork is scaled while waiting, and while carried on the knight's back.
+    /// The art is twice the size it's drawn at so it stays sharp when the camera zooms in
     /// </summary>
-    private const float SCALE = Tilemap.SCALE;
+    private const float SCALE = 0.5f;
+    private const float CARRIED_SCALE = 0.4f;
 
     /// <summary>
     /// The collision box, in pixels of the artwork
     /// </summary>
-    private const float BOUNDS_WIDTH = 8;
-    private const float BOUNDS_HEIGHT = 22;
+    private const float BOUNDS_WIDTH = 40;
+    private const float BOUNDS_HEIGHT = 116;
 
-    /// <summary>
-    /// Where the first villager of a level stands
-    /// </summary>
-    private const float FIRST_VILLAGER_X = 1700;
+    private readonly Texture2D _texture;
 
-    /// <summary>
-    /// The least distance from the knight
-    /// </summary>
-    private const float MIN_KNIGHT_DISTANCE = 350;
+    private double _animationTimer;
 
-    /// <summary>
-    /// The most distance from the knight
-    /// </summary>
-    private const float MAX_KNIGHT_DISTANCE = 1600;
-
-    /// <summary>
-    /// How many spots to try before settling for the last one
-    /// </summary>
-    private const int MAX_ATTEMPTS = 50;
-
-    /// <summary>
-    /// The game's random number generator
-    /// </summary>
-    private readonly MathHelper.Random random;
-
-    private Texture2D texture;
-
-    private double animationTimer;
-
-    private int animationFrame;
-
-    private Vector2 position;
+    private int _animationFrame;
 
     /// <summary>
     /// Where the villager's feet are
     /// </summary>
-    public Vector2 Position => position;
+    public Vector2 Position { get; private set; }
+
+    /// <summary>
+    /// Where the villager waits, and runs back to if the knight is hit
+    /// </summary>
+    public Vector2 Home { get; }
+
+    /// <summary>
+    /// Whether the villager is waiting, carried or safe
+    /// </summary>
+    public VillagerState State { get; private set; } = VillagerState.Waiting;
 
     /// <summary>
     /// The middle of the villager
     /// </summary>
-    public Vector2 Center => position - new Vector2(0, FRAME_HEIGHT * SCALE / 2);
+    public Vector2 Center => Position - new Vector2(0, FRAME_HEIGHT * DrawScale / 2);
 
     /// <summary>
-    /// The bounding volume of the villager
+    /// The bounding volume of the villager, smaller while carried
     /// </summary>
     public BoundingRectangle Bounds => new BoundingRectangle(
-        position.X - BOUNDS_WIDTH * SCALE / 2,
-        position.Y - BOUNDS_HEIGHT * SCALE,
-        BOUNDS_WIDTH * SCALE,
-        BOUNDS_HEIGHT * SCALE);
+        Position.X - BOUNDS_WIDTH * DrawScale / 2,
+        Position.Y - BOUNDS_HEIGHT * DrawScale,
+        BOUNDS_WIDTH * DrawScale,
+        BOUNDS_HEIGHT * DrawScale);
 
     /// <summary>
-    /// Whether the villager has been rescued
+    /// How much the artwork is scaled up right now
     /// </summary>
-    public bool Rescued { get; set; }
+    private float DrawScale => State == VillagerState.Carried ? CARRIED_SCALE : SCALE;
 
     /// <summary>
-    /// Constructs a new villager
+    /// Constructs a villager waiting at their home spot
     /// </summary>
-    /// <param name="random">The game's random number generator</param>
-    public VillagerSprite(MathHelper.Random random)
+    /// <param name="home">Where their feet go</param>
+    /// <param name="texture">The villager sprite sheet</param>
+    public VillagerSprite(Vector2 home, Texture2D texture)
     {
-        this.random = random;
-
-        MoveToFirstSpot();
+        Home = home;
+        Position = home;
+        _texture = texture;
     }
 
     /// <summary>
-    /// Loads the villager sprite sheet
+    /// Lifts the villager onto the knight's back
     /// </summary>
-    /// <param name="content">The ContentManager to load with</param>
-    public void LoadContent(ContentManager content)
+    public void PickUp()
     {
-        texture = content.Load<Texture2D>("villager");
+        State = VillagerState.Carried;
     }
 
     /// <summary>
-    /// Puts the villager on the road, where every level starts
+    /// Moves a carried villager along with the knight
     /// </summary>
-    public void MoveToFirstSpot()
+    /// <param name="feet">Where their feet go</param>
+    public void CarryTo(Vector2 feet)
     {
-        position = new Vector2(FIRST_VILLAGER_X, AshvaleGame.GROUND_Y);
-        Rescued = false;
+        Position = feet;
     }
 
     /// <summary>
-    /// Moves the villager to a random ledge, away from the knight
+    /// Sends the villager back to wait at their home spot
     /// </summary>
-    /// <param name="knight">The knight's bounding box</param>
-    /// <param name="tilemap">The level</param>
-    public void MoveToRandomSpot(BoundingRectangle knight, Tilemap tilemap)
+    public void SendHome()
     {
-        var ledges = tilemap.FindLedgeSpots();
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++)
-        {
-            position = ledges[random.Next(ledges.Count)];
-
-            float distance = SidewaysDistanceFrom(knight);
-            if (distance >= MIN_KNIGHT_DISTANCE && distance <= MAX_KNIGHT_DISTANCE) break;
-        }
-
-        Rescued = false;
+        State = VillagerState.Waiting;
+        Position = Home;
     }
 
     /// <summary>
-    /// How far the villager is from the middle of a box, left or right
+    /// Lets the villager through the castle gate
     /// </summary>
-    /// <param name="box">The box to measure to</param>
-    /// <returns>The distance in pixels</returns>
-    private float SidewaysDistanceFrom(BoundingRectangle box)
+    public void MakeSafe()
     {
-        return System.Math.Abs(position.X - box.Center.X);
+        State = VillagerState.Safe;
     }
 
     /// <summary>
@@ -158,28 +145,28 @@ public class VillagerSprite
     /// <param name="gameTime">The game time</param>
     public void Update(GameTime gameTime)
     {
-        animationTimer += gameTime.ElapsedGameTime.TotalSeconds;
+        _animationTimer += gameTime.ElapsedGameTime.TotalSeconds;
 
-        if (animationTimer > ANIMATION_SPEED)
+        if (_animationTimer > ANIMATION_SPEED)
         {
-            animationFrame++;
-            if (animationFrame >= FRAME_COUNT) animationFrame = 0;
-            animationTimer -= ANIMATION_SPEED;
+            _animationFrame = (_animationFrame + 1) % FRAME_COUNT;
+            _animationTimer -= ANIMATION_SPEED;
         }
     }
 
     /// <summary>
-    /// Draws the villager
+    /// Draws the villager, waving while they wait and cheering while carried
     /// </summary>
     /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch to draw with</param>
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
     {
-        if (Rescued) return;
+        if (State == VillagerState.Safe) return;
 
-        var source = new Rectangle(animationFrame * FRAME_WIDTH, 0, FRAME_WIDTH, FRAME_HEIGHT);
+        int frame = State == VillagerState.Carried ? CARRIED_FRAME : _animationFrame;
+        var source = new Rectangle(frame * FRAME_WIDTH, 0, FRAME_WIDTH, FRAME_HEIGHT);
 
-        spriteBatch.Draw(texture, position, source, Color.White, 0f,
-                         new Vector2(FRAME_WIDTH / 2f, FRAME_HEIGHT), SCALE, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_texture, Position, source, Color.White, 0f,
+                         new Vector2(FRAME_WIDTH / 2f, FRAME_HEIGHT), DrawScale, SpriteEffects.None, 0f);
     }
 }

@@ -5,82 +5,64 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Ashvale;
 
 /// <summary>
-/// The rolling rock animation, used by BoulderSprite and EruptionSprite
+/// A lava rock that spins as it flies, shared by the falling and erupting rocks
 /// </summary>
 public class RockAnimation
 {
     /// <summary>
-    /// The size of one frame in the sprite sheet
+    /// The width and height of the rock artwork
     /// </summary>
-    public const int FRAME_SIZE = 32;
+    public const int ART_SIZE = 128;
 
     /// <summary>
-    /// How many frames are in each row of the sheet
+    /// Seconds for one full spin
     /// </summary>
-    private const int FRAME_COLUMNS = 4;
+    private readonly double _spinTime;
+
+    private Texture2D _texture;
 
     /// <summary>
-    /// How many frames the animation has
+    /// How far the rock has turned, in radians
     /// </summary>
-    private const int FRAME_COUNT = 12;
+    private float _rotation;
 
     /// <summary>
-    /// How long each frame lasts, in seconds
+    /// Constructs a spinning rock
     /// </summary>
-    private readonly double frameTime;
-
-    private Texture2D texture;
-
-    private double animationTimer;
-
-    private int animationFrame;
-
-    /// <summary>
-    /// Constructs the animation
-    /// </summary>
-    /// <param name="frameTime">How long each frame lasts, in seconds</param>
-    public RockAnimation(double frameTime)
+    /// <param name="spinTime">Seconds for one full spin</param>
+    public RockAnimation(double spinTime)
     {
-        this.frameTime = frameTime;
+        _spinTime = spinTime;
     }
 
     /// <summary>
-    /// Loads the rock sprite sheet
+    /// Loads the rock artwork
     /// </summary>
     /// <param name="content">The ContentManager</param>
     public void LoadContent(ContentManager content)
     {
-        texture = content.Load<Texture2D>("rock_round");
+        _texture = content.Load<Texture2D>("rock");
     }
 
     /// <summary>
-    /// Moves to the next frame when it is time
+    /// Turns the rock
     /// </summary>
     /// <param name="gameTime">The game time</param>
     public void Update(GameTime gameTime)
     {
-        animationTimer += gameTime.ElapsedGameTime.TotalSeconds;
-        if (animationTimer > frameTime)
-        {
-            animationFrame++;
-            if (animationFrame >= FRAME_COUNT) animationFrame = 0;
-            animationTimer -= frameTime;
-        }
+        _rotation += (float)(gameTime.ElapsedGameTime.TotalSeconds / _spinTime * MathHelper.TwoPi);
+        _rotation %= MathHelper.TwoPi;
     }
 
     /// <summary>
-    /// Draws the current frame, centered on a point
+    /// Draws the rock around its middle
     /// </summary>
     /// <param name="spriteBatch">The SpriteBatch to draw with</param>
     /// <param name="position">Where the middle of the rock goes</param>
-    /// <param name="scale">How much to scale the 32x32 artwork</param>
+    /// <param name="scale">How big to draw the artwork</param>
     public void Draw(SpriteBatch spriteBatch, Vector2 position, float scale)
     {
-        var source = new Rectangle((animationFrame % FRAME_COLUMNS) * FRAME_SIZE,
-                                   (animationFrame / FRAME_COLUMNS) * FRAME_SIZE,
-                                   FRAME_SIZE, FRAME_SIZE);
-
-        spriteBatch.Draw(texture, position, source, Color.White, 0f,
-                         new Vector2(FRAME_SIZE / 2f, FRAME_SIZE / 2f), scale, SpriteEffects.None, 0f);
+        spriteBatch.Draw(_texture, position, null, Color.White, _rotation,
+                         new Vector2(ART_SIZE / 2f, ART_SIZE / 2f), scale, SpriteEffects.None, 0f);
     }
 }
