@@ -58,18 +58,18 @@ public class ShieldModel
     private static readonly Vector3 LEFT = new Vector3(-1, 0, 0);
     private static readonly Vector3 RIGHT = new Vector3(1, 0, 0);
 
-    private readonly GraphicsDevice graphicsDevice;
+    private readonly GraphicsDevice _graphicsDevice;
 
     /// <summary>
     /// The blue and gold triangles
     /// </summary>
-    private readonly VertexBuffer blueBuffer;
-    private readonly VertexBuffer goldBuffer;
+    private readonly VertexBuffer _blueBuffer;
+    private readonly VertexBuffer _goldBuffer;
 
     /// <summary>
     /// The effect that draws the shield
     /// </summary>
-    private readonly BasicEffect effect;
+    private readonly BasicEffect _effect;
 
     /// <summary>
     /// Builds the shield
@@ -77,7 +77,7 @@ public class ShieldModel
     /// <param name="graphicsDevice">The graphics device to draw with</param>
     public ShieldModel(GraphicsDevice graphicsDevice)
     {
-        this.graphicsDevice = graphicsDevice;
+        _graphicsDevice = graphicsDevice;
 
         List<Vector2> outline = MakeOutline();
         float front = THICKNESS / 2;
@@ -111,11 +111,11 @@ public class ShieldModel
         AddBar(gold, -0.06f, 0.06f, -0.40f, 0.36f, front);
         AddBar(gold, -0.30f, 0.30f, -0.22f, -0.10f, front);
 
-        blueBuffer = Graphics3D.ToVertexBuffer(graphicsDevice, blue);
-        goldBuffer = Graphics3D.ToVertexBuffer(graphicsDevice, gold);
+        _blueBuffer = Graphics3D.ToVertexBuffer(graphicsDevice, blue);
+        _goldBuffer = Graphics3D.ToVertexBuffer(graphicsDevice, gold);
 
-        effect = new BasicEffect(graphicsDevice);
-        Graphics3D.SetUpLighting(effect);
+        _effect = new BasicEffect(graphicsDevice);
+        Graphics3D.SetUpLighting(_effect);
     }
 
     /// <summary>
@@ -147,6 +147,9 @@ public class ShieldModel
     /// <summary>
     /// A 2D outline point at a given depth
     /// </summary>
+    /// <param name="point">The outline point</param>
+    /// <param name="z">The depth</param>
+    /// <returns>The point in 3D</returns>
     private static Vector3 At(Vector2 point, float z) => new Vector3(point.X, point.Y, z);
 
     /// <summary>
@@ -182,6 +185,12 @@ public class ShieldModel
     /// <summary>
     /// Adds a rectangle as two triangles
     /// </summary>
+    /// <param name="vertices">The list to add to</param>
+    /// <param name="a">The first corner</param>
+    /// <param name="b">The second corner</param>
+    /// <param name="c">The third corner</param>
+    /// <param name="d">The fourth corner</param>
+    /// <param name="outward">Which way the outside of the rectangle faces</param>
     private static void AddRectangle(List<VertexPositionNormalTexture> vertices,
                                      Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward)
     {
@@ -197,24 +206,27 @@ public class ShieldModel
     /// <param name="projection">The projection from Graphics3D.Projection()</param>
     public void Draw(Matrix world, Matrix view, Matrix projection)
     {
-        effect.World = world;
-        effect.View = view;
-        effect.Projection = projection;
+        _effect.World = world;
+        _effect.View = view;
+        _effect.Projection = projection;
 
-        DrawPart(blueBuffer, BLUE, Vector3.Zero);
-        DrawPart(goldBuffer, GOLD, GOLD_GLOW);
+        DrawPart(_blueBuffer, BLUE, Vector3.Zero);
+        DrawPart(_goldBuffer, GOLD, GOLD_GLOW);
     }
 
     /// <summary>
     /// Draws one part of the shield in one color
     /// </summary>
+    /// <param name="buffer">The part's triangles</param>
+    /// <param name="color">Its color</param>
+    /// <param name="glow">How much it glows on its own</param>
     private void DrawPart(VertexBuffer buffer, Vector3 color, Vector3 glow)
     {
-        effect.DiffuseColor = color;
-        effect.EmissiveColor = glow;
-        effect.CurrentTechnique.Passes[0].Apply();
+        _effect.DiffuseColor = color;
+        _effect.EmissiveColor = glow;
+        _effect.CurrentTechnique.Passes[0].Apply();
 
-        graphicsDevice.SetVertexBuffer(buffer);
-        graphicsDevice.DrawPrimitives(PrimitiveType.TriangleList, 0, buffer.VertexCount / 3);
+        _graphicsDevice.SetVertexBuffer(buffer);
+        _graphicsDevice.DrawPrimitives(PrimitiveType.TriangleList, 0, buffer.VertexCount / 3);
     }
 }

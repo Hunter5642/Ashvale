@@ -1,48 +1,35 @@
-﻿using System;
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 
 namespace Ashvale.Collisions;
+
+/// <summary>
+/// Checks whether two bounding shapes overlap
+/// </summary>
 public static class CollisionHelper
 {
     /// <summary>
-    /// Detects a collision between two BoundingCircles
-    /// </summary>
-    /// <param name="a">The first bounding circle</param>
-    /// <param name="b">The second bounding circle</param>
-    /// <returns>true for collision, false otherwise</returns>
-    public static bool Collides(BoundingCircle a, BoundingCircle b)
-    {
-        return Math.Pow(a.Radius + b.Radius, 2) >= 
-            Math.Pow(a.Center.X - b.Center.X, 2) +
-            Math.Pow(a.Center.Y - b.Center.Y, 2);
-    }
-
-
-    /// <summary>
-    /// Detects a collision between two BoundingRectangles
+    /// Checks for a collision between two rectangles
     /// </summary>
     /// <param name="a">The first rectangle</param>
     /// <param name="b">The second rectangle</param>
-    /// <returns>true for collision, false otherwise</returns>
+    /// <returns>Whether they overlap</returns>
     public static bool Collides(BoundingRectangle a, BoundingRectangle b)
     {
-        return !(a.Right < b.Left || a.Left > b.Right ||
-                    a.Top > b.Bottom || a.Bottom < b.Top);
+        return !(a.Right < b.Left || a.Left > b.Right || a.Top > b.Bottom || a.Bottom < b.Top);
     }
 
     /// <summary>
-    /// Detects a collision between a rectangle and a circle
+    /// Checks for a collision between a circle and a rectangle
     /// </summary>
-    /// <param name="c">the BoundingCircle</param>
-    /// <param name="r">the BoundingRectangle</param>
-    /// <returns>true for collision, false otherwise</returns>
-    public static bool Collides(BoundingCircle c, BoundingRectangle r)
+    /// <param name="circle">The circle</param>
+    /// <param name="rectangle">The rectangle</param>
+    /// <returns>Whether they overlap</returns>
+    public static bool Collides(BoundingCircle circle, BoundingRectangle rectangle)
     {
-        float nearestX = MathHelper.Clamp(c.Center.X, r.Left, r.Right);
-        float nearestY = MathHelper.Clamp(c.Center.Y, r.Top, r.Bottom);
-        return Math.Pow(c.Radius, 2) >=
-            Math.Pow(c.Center.X - nearestX, 2) +
-            Math.Pow(c.Center.Y - nearestY, 2);
+        // the point on the rectangle closest to the circle's middle
+        float nearestX = MathHelper.Clamp(circle.Center.X, rectangle.Left, rectangle.Right);
+        float nearestY = MathHelper.Clamp(circle.Center.Y, rectangle.Top, rectangle.Bottom);
+
+        return Vector2.DistanceSquared(circle.Center, new Vector2(nearestX, nearestY)) <= circle.Radius * circle.Radius;
     }
-    public static bool Collides(BoundingRectangle r, BoundingCircle c) => Collides(c, r);
 }

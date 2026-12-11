@@ -15,19 +15,25 @@ public class Button
     private const int BORDER = 3;
 
     /// <summary>
+    /// The button's size
+    /// </summary>
+    private const int WIDTH = 300;
+    private const int HEIGHT = 64;
+
+    /// <summary>
     /// The label
     /// </summary>
-    public string Text;
+    private readonly string _text;
 
     /// <summary>
     /// Where the button is and how big it is
     /// </summary>
-    public Rectangle Bounds;
+    private readonly Rectangle _bounds;
 
     /// <summary>
     /// Whether the button can be pressed
     /// </summary>
-    public bool Enabled = true;
+    public bool Enabled { get; set; } = true;
 
     /// <summary>
     /// Creates a button centered on a point
@@ -37,8 +43,8 @@ public class Button
     /// <param name="centerY">The Y of the button's middle</param>
     public Button(string text, int centerX, int centerY)
     {
-        Text = text;
-        Bounds = new Rectangle(centerX - 150, centerY - 32, 300, 64);
+        _text = text;
+        _bounds = new Rectangle(centerX - WIDTH / 2, centerY - HEIGHT / 2, WIDTH, HEIGHT);
     }
 
     /// <summary>
@@ -46,10 +52,11 @@ public class Button
     /// </summary>
     /// <param name="currentMouseState">The mouse this frame</param>
     /// <param name="priorMouseState">The mouse last frame</param>
+    /// <returns>Whether it was clicked</returns>
     public bool IsClicked(MouseState currentMouseState, MouseState priorMouseState)
     {
         return Enabled
-            && Bounds.Contains(currentMouseState.Position)
+            && _bounds.Contains(currentMouseState.Position)
             && currentMouseState.LeftButton == ButtonState.Pressed
             && priorMouseState.LeftButton == ButtonState.Released;
     }
@@ -63,7 +70,7 @@ public class Button
     /// <param name="mousePosition">Where the mouse is</param>
     public void Draw(SpriteBatch spriteBatch, SpriteFont font, Texture2D pixel, Point mousePosition)
     {
-        bool hovered = Enabled && Bounds.Contains(mousePosition);
+        bool hovered = Enabled && _bounds.Contains(mousePosition);
 
         Color outline = hovered ? Color.Gold : Color.White * 0.7f;
         Color label = hovered ? Color.Gold : Color.White;
@@ -73,13 +80,13 @@ public class Button
             label = Color.Gray * 0.6f;
         }
 
-        spriteBatch.Draw(pixel, Bounds, outline);
-        Rectangle inside = Bounds;
+        spriteBatch.Draw(pixel, _bounds, outline);
+        Rectangle inside = _bounds;
         inside.Inflate(-BORDER, -BORDER);
         spriteBatch.Draw(pixel, inside, hovered ? new Color(40, 30, 10) : new Color(20, 20, 20));
 
-        Vector2 size = font.MeasureString(Text);
-        Vector2 position = new Vector2(Bounds.Center.X - size.X / 2, Bounds.Center.Y - size.Y / 2);
-        spriteBatch.DrawString(font, Text, position, label);
+        Vector2 size = font.MeasureString(_text);
+        var position = new Vector2(_bounds.Center.X - size.X / 2, _bounds.Center.Y - size.Y / 2);
+        spriteBatch.DrawString(font, _text, position, label);
     }
 }

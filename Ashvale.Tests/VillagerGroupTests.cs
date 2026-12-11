@@ -138,25 +138,6 @@ public class VillagerGroupTests
     }
 
     [Fact]
-    public void ARockOnTheCarriedVillagersHitsThem()
-    {
-        VillagerGroup group = MakeGroup();
-        PickUpAt(group, 100);
-        group.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 60)), new Vector2(900, 500));
-
-        Assert.True(group.CarriedHitBy(new BoundingCircle(new Vector2(900, 480), 20)));
-        Assert.False(group.CarriedHitBy(new BoundingCircle(new Vector2(700, 480), 20)));
-    }
-
-    [Fact]
-    public void ARockOnAWaitingVillagerIsNotAHit()
-    {
-        VillagerGroup group = MakeGroup();
-
-        Assert.False(group.CarriedHitBy(new BoundingCircle(new Vector2(200, 540), 20)));
-    }
-
-    [Fact]
     public void EveryoneDeliveredIsAllSafe()
     {
         VillagerGroup group = MakeGroup();

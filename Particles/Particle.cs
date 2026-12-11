@@ -23,17 +23,17 @@ public struct Particle
     public Vector2 Acceleration;
 
     /// <summary>
-    /// The particle's rotation
+    /// The particle's rotation, in radians
     /// </summary>
     public float Rotation;
 
     /// <summary>
-    /// The particle's angular velocity
+    /// How fast the particle turns
     /// </summary>
     public float AngularVelocity;
 
     /// <summary>
-    /// The particle's angular acceleration
+    /// How fast the particle's turning speeds up
     /// </summary>
     public float AngularAcceleration;
 
@@ -43,12 +43,12 @@ public struct Particle
     public float Scale;
 
     /// <summary>
-    /// How long the particle lives
+    /// How long the particle lives, in seconds
     /// </summary>
     public float Lifetime;
 
     /// <summary>
-    /// How long this particle has been alive 
+    /// How long the particle has been alive, in seconds
     /// </summary>
     public float TimeSinceStart;
 
@@ -67,35 +67,32 @@ public struct Particle
     /// </summary>
     public bool Active => TimeSinceStart < Lifetime;
 
-
-
     /// <summary>
-    /// Sets the particle up, standing still and white
+    /// Starts the particle
     /// </summary>
-    public void Initialize(Vector2 where, float lifetime = 1, float scale = 1, float rotation = 0, float angularVelocity = 0, float angularAcceleration = 0)
-        => Initialize(where, Vector2.Zero, Vector2.Zero, Color.White, lifetime, scale, rotation, angularVelocity, angularAcceleration);
-
-    /// <summary>
-    /// Sets the particle up in white
-    /// </summary>
-    public void Initialize(Vector2 position, Vector2 velocity, Vector2 acceleration, float lifetime = 1, float scale = 1, float rotation = 0, float angularVelocity = 0, float angularAcceleration = 0)
-        => Initialize(position, velocity, acceleration, Color.White, lifetime, scale, rotation, angularVelocity, angularAcceleration);
-
-    /// <summary>
-    /// Sets the particle up
-    /// </summary>
-    public void Initialize(Vector2 position, Vector2 velocity, Vector2 acceleration, Color color, float lifetime = 1, float scale = 1, float rotation = 0, float angularVelocity = 0, float angularAcceleration = 0)
+    /// <param name="position">Where it starts</param>
+    /// <param name="velocity">Its starting velocity</param>
+    /// <param name="acceleration">Its acceleration</param>
+    /// <param name="color">Its starting color</param>
+    /// <param name="lifetime">How long it lives, in seconds</param>
+    /// <param name="scale">Its scale</param>
+    /// <param name="rotation">Its starting rotation, in radians</param>
+    /// <param name="angularVelocity">How fast it turns</param>
+    /// <param name="angularAcceleration">How fast its turning speeds up</param>
+    public void Initialize(Vector2 position, Vector2 velocity, Vector2 acceleration, Color color,
+                           float lifetime = 1, float scale = 1, float rotation = 0,
+                           float angularVelocity = 0, float angularAcceleration = 0)
     {
-        this.Position = position;
-        this.Velocity = velocity;
-        this.Acceleration = acceleration;
-        this.Lifetime = lifetime;
-        this.TimeSinceStart = 0f;
-        this.Scale = scale;
-        this.Rotation = rotation;
-        this.AngularVelocity = angularVelocity;
-        this.AngularAcceleration = angularAcceleration;
-        this.Color = color;
-        this.StartColor = this.Color;
+        Position = position;
+        Velocity = velocity;
+        Acceleration = acceleration;
+        Color = color;
+        StartColor = color;
+        Lifetime = lifetime;
+        TimeSinceStart = 0;
+        Scale = scale;
+        Rotation = rotation;
+        AngularVelocity = angularVelocity;
+        AngularAcceleration = angularAcceleration;
     }
 }

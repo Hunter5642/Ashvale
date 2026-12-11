@@ -7,7 +7,7 @@ using Ashvale.Collisions;
 namespace Ashvale;
 
 /// <summary>
-/// The player's knight, drawn from six body parts around one position
+/// The player's knight, drawn from his body parts around one position
 /// </summary>
 public class KnightSprite
 {
@@ -32,9 +32,8 @@ public class KnightSprite
     private const float GRAVITY = 2000;
 
     /// <summary>
-    /// How fast the knight runs and jumps carrying 0 to 3 villagers. Empty-handed his feet rise
-    /// 250 pixels. A low ledge is 200 above the road and a high ledge 120 above a low one, so with
-    /// 1 villager he can still reach a low ledge, with 2 only a high one, and with 3 neither
+    /// How fast the knight runs and jumps carrying 0 to 3 villagers. His feet rise about 240
+    /// pixels empty-handed, 200 with 1 villager, 150 with 2 and 110 with 3
     /// </summary>
     private static readonly float[] RUN_SPEEDS = { 300, 255, 210, 165 };
     private static readonly float[] JUMP_SPEEDS = { 1000, 920, 800, 680 };
@@ -97,6 +96,11 @@ public class KnightSprite
     private static readonly Vector2 SHIELD_ARM_OFFSET = new Vector2(18, -40);
 
     /// <summary>
+    /// Where the bottom middle of the seal stone sits, on top of his helmet, before scaling
+    /// </summary>
+    private static readonly Vector2 OVERHEAD_OFFSET = new Vector2(3, -112);
+
+    /// <summary>
     /// The glow color of the shield
     /// </summary>
     private static readonly Color GLOW_COLOR = new Color(60, 170, 255);
@@ -112,37 +116,39 @@ public class KnightSprite
     /// </summary>
     private const float PULSE_SPEED = 5;
 
-    private Texture2D body;
-    private Texture2D head;
-    private Texture2D leftArm;
-    private Texture2D rightArm;
+    private Texture2D _body;
+    private Texture2D _head;
+    private Texture2D _leftArm;
+    private Texture2D _rightArm;
 
     /// <summary>
     /// The shield arm in two pieces, for when the shield is raised
     /// </summary>
-    private Texture2D shoulderPad;
-    private Texture2D raisedShield;
-    private Texture2D leftLeg;
-    private Texture2D rightLeg;
+    private Texture2D _shoulderPad;
+    private Texture2D _raisedShield;
+    private Texture2D _leftLeg;
+    private Texture2D _rightLeg;
 
     /// <summary>
     /// A white copy of the shield, used for the glow
     /// </summary>
-    private Texture2D shieldOutline;
+    private Texture2D _shieldOutline;
 
-    private double bobTimer;
+    /// <summary>
+    /// Time since the bob changed direction on the title screen, and which way it is going
+    /// </summary>
+    private double _bobTimer;
+    private bool _movingDown;
 
-    private bool movingDown = false;
+    /// <summary>
+    /// The point the knight is drawn around
+    /// </summary>
+    private Vector2 _position;
 
     /// <summary>
     /// The knight's velocity
     /// </summary>
-    private Vector2 velocity;
-
-    /// <summary>
-    /// Whether the knight is on the ground
-    /// </summary>
-    private bool onGround;
+    private Vector2 _velocity;
 
     /// <summary>
     /// How many villagers he is carrying
@@ -160,9 +166,14 @@ public class KnightSprite
     public bool JustLanded { get; private set; }
 
     /// <summary>
+    /// Whether he is standing on something
+    /// </summary>
+    public bool OnGround { get; private set; }
+
+    /// <summary>
     /// The point the knight is drawn around
     /// </summary>
-    public Vector2 Position;
+    public Vector2 Position => _position;
 
     /// <summary>
     /// The knight's size
@@ -178,6 +189,16 @@ public class KnightSprite
     /// Whether the knight is bobbing on the title screen
     /// </summary>
     public bool Bobbing { get; set; } = true;
+
+    /// <summary>
+    /// Whether he is holding the seal stone up over his head, with both arms
+    /// </summary>
+    public bool HoldingStone { get; set; }
+
+    /// <summary>
+    /// Where the bottom middle of the seal stone goes, on top of his helmet
+    /// </summary>
+    public Vector2 OverheadPoint => _position + Mirror(OVERHEAD_OFFSET) * Scale;
 
     /// <summary>
     /// The shield's energy bar, and whether it is raised
@@ -206,7 +227,7 @@ public class KnightSprite
     /// <summary>
     /// Where the first villager he carries stands, on his back
     /// </summary>
-    public Vector2 CarryPoint => Position + Mirror(CARRY_OFFSET) * Scale;
+    public Vector2 CarryPoint => _position + Mirror(CARRY_OFFSET) * Scale;
 
     /// <summary>
     /// Whether he is flashing after a hit, when rocks pass through him
@@ -217,8 +238,9 @@ public class KnightSprite
     /// The middle of the knight's shield, or of his shield arm while it's lowered
     /// </summary>
     public Vector2 ShieldCenter => Shield.Raised
-        ? Position + Mirror(RAISED_SHIELD_CENTER) * Scale
-        : Position + (PartOffset(rightArm, SHIELD_ARM_OFFSET) + new Vector2(rightArm.Width, rightArm.Height) / 2) * Scale;
+        ? _position + Mirror(RAISED_SHIELD_CENTER) * Scale
+        : _position + (PartOffset(_rightArm, SHIELD_ARM_OFFSET) + new Vector2(_rightArm.Width, _rightArm.Height) / 2)
+                      * Scale;
 
     /// <summary>
     /// The area over his head the raised shield catches rocks in
@@ -229,7 +251,7 @@ public class KnightSprite
         {
             BoundingRectangle body = Bounds;
             float top = ShieldCenter.Y - RAISED_SHIELD_REACH * Scale;
-            return new BoundingRectangle(body.X, top, body.Width, body.Top - top);
+            return new BoundingRectangle(body.Left, top, body.Width, body.Top - top);
         }
     }
 
@@ -244,7 +266,7 @@ public class KnightSprite
     /// The knight's collision box
     /// </summary>
     public BoundingRectangle Bounds => new BoundingRectangle(
-        Position + new Vector2(BoxOffsetX, BOUNDS_Y * Scale),
+        _position + new Vector2(BoxOffsetX, BOUNDS_Y * Scale),
         BOUNDS_WIDTH * Scale,
         BOUNDS_HEIGHT * Scale);
 
@@ -259,14 +281,9 @@ public class KnightSprite
     private SpriteEffects Flip => FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
 
     /// <summary>
-    /// Where Position sits when the knight stands on the road
-    /// </summary>
-    private float GroundLine => AshvaleGame.GROUND_Y - FOOT_OFFSET * Scale;
-
-    /// <summary>
     /// Where the knight's feet are
     /// </summary>
-    private float Feet => Position.Y + FOOT_OFFSET * Scale;
+    private float Feet => _position.Y + FOOT_OFFSET * Scale;
 
     /// <summary>
     /// Loads the body parts and makes the glow texture
@@ -274,25 +291,25 @@ public class KnightSprite
     /// <param name="content">The ContentManager</param>
     public void LoadContent(ContentManager content)
     {
-        body = content.Load<Texture2D>("knight_body");
-        head = content.Load<Texture2D>("knight_head");
-        leftArm = content.Load<Texture2D>("knight_leftarm");
-        rightArm = content.Load<Texture2D>("knight_rightarm");
-        shoulderPad = content.Load<Texture2D>("knight_shoulder");
-        raisedShield = content.Load<Texture2D>("knight_shield");
-        leftLeg = content.Load<Texture2D>("knight_leftleg");
-        rightLeg = content.Load<Texture2D>("knight_rightleg");
+        _body = content.Load<Texture2D>("knight_body");
+        _head = content.Load<Texture2D>("knight_head");
+        _leftArm = content.Load<Texture2D>("knight_leftarm");
+        _rightArm = content.Load<Texture2D>("knight_rightarm");
+        _shoulderPad = content.Load<Texture2D>("knight_shoulder");
+        _raisedShield = content.Load<Texture2D>("knight_shield");
+        _leftLeg = content.Load<Texture2D>("knight_leftleg");
+        _rightLeg = content.Load<Texture2D>("knight_rightleg");
 
         // white copy of the shield
-        var pixels = new Color[raisedShield.Width * raisedShield.Height];
-        raisedShield.GetData(pixels);
+        var pixels = new Color[_raisedShield.Width * _raisedShield.Height];
+        _raisedShield.GetData(pixels);
         for (int i = 0; i < pixels.Length; i++)
         {
             byte alpha = pixels[i].A;
             pixels[i] = new Color(alpha, alpha, alpha, alpha);
         }
-        shieldOutline = new Texture2D(raisedShield.GraphicsDevice, raisedShield.Width, raisedShield.Height);
-        shieldOutline.SetData(pixels);
+        _shieldOutline = new Texture2D(_raisedShield.GraphicsDevice, _raisedShield.Width, _raisedShield.Height);
+        _shieldOutline.SetData(pixels);
     }
 
     /// <summary>
@@ -301,13 +318,13 @@ public class KnightSprite
     /// <param name="position">Where to put him</param>
     public void ReturnToTitle(Vector2 position)
     {
-        Position = position;
+        _position = position;
         Scale = TITLE_SCALE;
         FacingRight = true;
         Bobbing = true;
-        bobTimer = 0;
-        movingDown = false;
-        velocity = Vector2.Zero;
+        _bobTimer = 0;
+        _movingDown = false;
+        _velocity = Vector2.Zero;
         ClearStatus();
     }
 
@@ -317,6 +334,7 @@ public class KnightSprite
     public void ClearStatus()
     {
         Carrying = 0;
+        HoldingStone = false;
         Shield.Reset();
         _invulnerableTimer = 0;
     }
@@ -330,14 +348,31 @@ public class KnightSprite
     }
 
     /// <summary>
-    /// Stands the knight on the road
+    /// Stands the knight on the ground
     /// </summary>
-    /// <param name="x">Where on the road</param>
-    public void PlaceOnGround(float x)
+    /// <param name="x">Where across the level</param>
+    /// <param name="groundY">How high the ground is there</param>
+    public void PlaceOnGround(float x, float groundY)
     {
-        Position = new Vector2(x, GroundLine);
-        velocity = Vector2.Zero;
-        onGround = true;
+        _position = new Vector2(x, groundY - FOOT_OFFSET * Scale);
+        _velocity = Vector2.Zero;
+        OnGround = true;
+    }
+
+    /// <summary>
+    /// Walks the knight left or right, facing that way, unless rock ahead is too high to walk into
+    /// </summary>
+    /// <param name="distance">How far, negative to the left</param>
+    /// <param name="tilemap">The level</param>
+    public void Walk(float distance, Tilemap tilemap)
+    {
+        if (distance == 0) return;
+
+        FacingRight = distance > 0;
+        _position.X += distance;
+
+        float leadingEdge = distance > 0 ? Bounds.Right : Bounds.Left;
+        if (tilemap.IsWall(leadingEdge, Feet)) _position.X -= distance;
     }
 
     /// <summary>
@@ -346,25 +381,36 @@ public class KnightSprite
     /// <returns>Whether he jumped</returns>
     public bool Jump()
     {
-        if (!onGround || Shield.Raised) return false;
+        if (!OnGround || Shield.Raised) return false;
 
-        velocity.Y = -JUMP_SPEEDS[_carrying];
-        onGround = false;
+        _velocity.Y = -JUMP_SPEEDS[_carrying];
+        OnGround = false;
         return true;
+    }
+
+    /// <summary>
+    /// Keeps the knight's right edge from going past a point, like the edge of the crater
+    /// </summary>
+    /// <param name="right">The furthest right his edge can go</param>
+    public void StopAt(float right)
+    {
+        float over = Bounds.Right - right;
+        if (over > 0) _position.X -= over;
     }
 
     /// <summary>
     /// Drops the knight through the ledge he is on
     /// </summary>
+    /// <param name="tilemap">The level</param>
     /// <returns>Whether he dropped</returns>
-    public bool DropThrough()
+    public bool DropThrough(Tilemap tilemap)
     {
-        if (!onGround || Feet >= AshvaleGame.GROUND_Y) return false;
+        if (!OnGround || !tilemap.IsOnLedge(Bounds.Left, Bounds.Right, Feet)) return false;
 
         // step just below the ledge top
-        Position.Y += Tilemap.LANDING_TOLERANCE + 1;
-        velocity.Y = 0;
-        onGround = false;
+        _position.Y += Tilemap.LANDING_TOLERANCE + 1;
+        _velocity.Y = 0;
+        OnGround = false;
         return true;
     }
 
@@ -382,18 +428,15 @@ public class KnightSprite
 
         if (Bobbing)
         {
-            bobTimer += gameTime.ElapsedGameTime.TotalSeconds;
+            _bobTimer += gameTime.ElapsedGameTime.TotalSeconds;
 
-            if (bobTimer > BOB_INTERVAL)
+            if (_bobTimer > BOB_INTERVAL)
             {
-                movingDown = !movingDown;
-                bobTimer -= BOB_INTERVAL;
+                _movingDown = !_movingDown;
+                _bobTimer -= BOB_INTERVAL;
             }
 
-            if (movingDown)
-                Position += new Vector2(0, 1) * BOB_SPEED * t;
-            else
-                Position += new Vector2(0, -1) * BOB_SPEED * t;
+            _position.Y += (_movingDown ? 1 : -1) * BOB_SPEED * t;
 
             return;
         }
@@ -401,22 +444,24 @@ public class KnightSprite
         float oldFeet = Feet;
 
         // gravity
-        velocity.Y += GRAVITY * t;
-        Position += velocity * t;
+        _velocity.Y += GRAVITY * t;
+        _position += _velocity * t;
 
-        // land on a tile
-        bool wasOnGround = onGround;
-        onGround = false;
-        if (tilemap.TryLand(Bounds.Left, Bounds.Right, oldFeet, Feet, out float top))
+        // walk up and down the rock's slopes, or land on a tile or the rock
+        bool wasOnGround = OnGround;
+        OnGround = false;
+        float top = 0;
+        bool followsGround = wasOnGround && _velocity.Y >= 0 && tilemap.TryFollowGround(Bounds.Center.X, Feet, out top);
+        if (followsGround || tilemap.TryLand(Bounds.Left, Bounds.Right, oldFeet, Feet, out top))
         {
-            Position.Y = top - FOOT_OFFSET * Scale;
-            velocity.Y = 0;
-            onGround = true;
+            _position.Y = top - FOOT_OFFSET * Scale;
+            _velocity.Y = 0;
+            OnGround = true;
             if (!wasOnGround) JustLanded = true;
         }
 
         // keep him in the world
-        Position.X = MathHelper.Clamp(Position.X,
+        _position.X = MathHelper.Clamp(_position.X,
                                       -BoxOffsetX,
                                       AshvaleGame.WORLD_WIDTH - BoxOffsetX - BOUNDS_WIDTH * Scale);
     }
@@ -424,26 +469,23 @@ public class KnightSprite
     /// <summary>
     /// Draws the assembled knight
     /// </summary>
-    /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch</param>
-    public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
+    public void Draw(SpriteBatch spriteBatch)
     {
         // offsets to each part's top-left corner
-        DrawPart(spriteBatch, leftArm, new Vector2(-215, -140));
-        DrawPart(spriteBatch, leftLeg, new Vector2(-58, 60));
-        DrawPart(spriteBatch, rightLeg, new Vector2(4, 55));
-        DrawPart(spriteBatch, body, new Vector2(-52, -46));
-        DrawPart(spriteBatch, head, new Vector2(-40, -118));
+        DrawPart(spriteBatch, _leftArm, new Vector2(-215, -140));
+        DrawPart(spriteBatch, _leftLeg, new Vector2(-58, 60));
+        DrawPart(spriteBatch, _rightLeg, new Vector2(4, 55));
+        DrawPart(spriteBatch, _body, new Vector2(-52, -46));
+        DrawPart(spriteBatch, _head, new Vector2(-40, -118));
 
-        if (Shield.Raised)
-        {
-            DrawTurnedPart(spriteBatch, shoulderPad, RAISED_PAD_CENTER, RAISED_PAD_ANGLE, 1, Tint);
-            DrawTurnedPart(spriteBatch, raisedShield, RAISED_SHIELD_CENTER, RAISED_SHIELD_ANGLE, 1, Tint);
-        }
+        // with the shield or the stone up, the arm lifting it is hidden behind his head
+        if (Shield.Raised || HoldingStone)
+            DrawTurnedPart(spriteBatch, _shoulderPad, RAISED_PAD_CENTER, RAISED_PAD_ANGLE, 1, Tint);
         else
-        {
-            DrawPart(spriteBatch, rightArm, SHIELD_ARM_OFFSET);
-        }
+            DrawPart(spriteBatch, _rightArm, SHIELD_ARM_OFFSET);
+
+        if (Shield.Raised) DrawTurnedPart(spriteBatch, _raisedShield, RAISED_SHIELD_CENTER, RAISED_SHIELD_ANGLE, 1, Tint);
     }
 
     /// <summary>
@@ -455,13 +497,15 @@ public class KnightSprite
     {
         float strength = Pulse(gameTime) * (0.3f + 0.7f * Shield.Fraction);
         for (int i = 0; i < HALO_SIZES.Length; i++)
-            DrawTurnedPart(spriteBatch, shieldOutline, RAISED_SHIELD_CENTER, RAISED_SHIELD_ANGLE, HALO_SIZES[i],
+            DrawTurnedPart(spriteBatch, _shieldOutline, RAISED_SHIELD_CENTER, RAISED_SHIELD_ANGLE, HALO_SIZES[i],
                            GLOW_COLOR * (HALO_BRIGHTNESS[i] * strength));
     }
 
     /// <summary>
     /// How strong the glow is right now
     /// </summary>
+    /// <param name="gameTime">The game time</param>
+    /// <returns>Its strength, from 0.6 to 1</returns>
     private static float Pulse(GameTime gameTime)
     {
         return 0.8f + 0.2f * MathF.Sin((float)gameTime.TotalGameTime.TotalSeconds * PULSE_SPEED);
@@ -476,20 +520,24 @@ public class KnightSprite
     /// <param name="angle">How far it turns when he faces left</param>
     /// <param name="size">Its size compared to the artwork</param>
     /// <param name="color">Its color and brightness</param>
-    private void DrawTurnedPart(SpriteBatch spriteBatch, Texture2D texture, Vector2 center, float angle, float size, Color color)
+    private void DrawTurnedPart(SpriteBatch spriteBatch, Texture2D texture, Vector2 center, float angle, float size,
+                                Color color)
     {
         var origin = new Vector2(texture.Width, texture.Height) / 2;
         float rotation = FacingRight ? -angle : angle;
-        spriteBatch.Draw(texture, Position + Mirror(center) * Scale, null, color, rotation, origin, Scale * size, Flip, 0f);
+        spriteBatch.Draw(texture, _position + Mirror(center) * Scale, null, color, rotation, origin, Scale * size, Flip, 0f);
     }
 
     /// <summary>
-    /// Draws one body part
+    /// Draws one body part, mirrored when the knight faces right
     /// </summary>
+    /// <param name="spriteBatch">The SpriteBatch</param>
+    /// <param name="texture">The part</param>
+    /// <param name="offset">Where its top-left corner goes from Position when he faces left, before scaling</param>
     private void DrawPart(SpriteBatch spriteBatch, Texture2D texture, Vector2 offset)
     {
-        spriteBatch.Draw(texture, Position + PartOffset(texture, offset) * Scale, null, Tint,
-                         0f, new Vector2(0,0), Scale, Flip, 0f);
+        spriteBatch.Draw(texture, _position + PartOffset(texture, offset) * Scale, null, Tint,
+                         0f, Vector2.Zero, Scale, Flip, 0f);
     }
 
     /// <summary>

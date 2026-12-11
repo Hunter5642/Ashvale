@@ -86,7 +86,8 @@ public class VillagerGroup
     }
 
     /// <summary>
-    /// Puts a waiting villager on each spot, replacing any from before
+    /// Puts a waiting villager on each spot, replacing any from before. Each starts waving a
+    /// little later than the one before, so they don't wave in step
     /// </summary>
     /// <param name="spots">Where each villager's feet go</param>
     public void Place(IEnumerable<Vector2> spots)
@@ -95,7 +96,7 @@ public class VillagerGroup
 
         _villagers.Clear();
         _carried.Clear();
-        foreach (Vector2 spot in spots) _villagers.Add(new VillagerSprite(spot, _texture));
+        foreach (Vector2 spot in spots) _villagers.Add(new VillagerSprite(spot, _texture, _villagers.Count * 0.13));
     }
 
     /// <summary>
@@ -159,16 +160,6 @@ public class VillagerGroup
     }
 
     /// <summary>
-    /// Checks whether a rock hits anyone the knight is carrying
-    /// </summary>
-    /// <param name="rock">The rock's bounding circle</param>
-    /// <returns>True if it hits a carried villager</returns>
-    public bool CarriedHitBy(BoundingCircle rock)
-    {
-        return _carried.Any(villager => villager.Bounds.CollidesWith(rock));
-    }
-
-    /// <summary>
     /// Finds the waiting villager nearest to a point, left or right
     /// </summary>
     /// <param name="x">The world X to measure from</param>
@@ -194,11 +185,10 @@ public class VillagerGroup
     /// <summary>
     /// Draws the waiting villagers, then the carried ones from the bottom of the stack up
     /// </summary>
-    /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch to draw with</param>
-    public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
+    public void Draw(SpriteBatch spriteBatch)
     {
-        foreach (VillagerSprite villager in Waiting) villager.Draw(gameTime, spriteBatch);
-        foreach (VillagerSprite villager in _carried) villager.Draw(gameTime, spriteBatch);
+        foreach (VillagerSprite villager in Waiting) villager.Draw(spriteBatch);
+        foreach (VillagerSprite villager in _carried) villager.Draw(spriteBatch);
     }
 }

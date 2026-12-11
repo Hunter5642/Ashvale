@@ -24,17 +24,16 @@ public class EruptionSprite
     /// </summary>
     private const float HALF_SIZE = RockAnimation.ART_SIZE / 2f * SCALE;
 
-
     /// <summary>
     /// The game's random number generator
     /// </summary>
-    private readonly MathHelper.Random random;
+    private readonly MathHelper.Random _random;
 
-    private readonly RockAnimation animation = new RockAnimation(SPIN_TIME);
+    private readonly RockAnimation _animation = new RockAnimation(SPIN_TIME);
 
-    private Vector2 position;
+    private Vector2 _position;
 
-    private Vector2 velocity;
+    private Vector2 _velocity;
 
     /// <summary>
     /// Whether the rock is still on screen
@@ -47,7 +46,7 @@ public class EruptionSprite
     /// <param name="random">The game's random number generator</param>
     public EruptionSprite(MathHelper.Random random)
     {
-        this.random = random;
+        _random = random;
     }
 
     /// <summary>
@@ -56,7 +55,7 @@ public class EruptionSprite
     /// <param name="content">The ContentManager</param>
     public void LoadContent(ContentManager content)
     {
-        animation.LoadContent(content);
+        _animation.LoadContent(content);
     }
 
     /// <summary>
@@ -65,8 +64,8 @@ public class EruptionSprite
     public void Erupt()
     {
         // the volcano on screen at the start
-        position = ParallaxBackground.VolcanoMouths[0];
-        velocity = new Vector2(0, -random.NextFloat(140, 260));
+        _position = ParallaxBackground.VolcanoMouths[0];
+        _velocity = new Vector2(0, -_random.NextFloat(140, 260));
         Active = true;
     }
 
@@ -86,15 +85,15 @@ public class EruptionSprite
     {
         if (!Active) return;
 
-        position += velocity * (float)gameTime.ElapsedGameTime.TotalSeconds;
+        _position += _velocity * (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        animation.Update(gameTime);
+        _animation.Update(gameTime);
 
         // done once off the screen
-        if (position.Y + HALF_SIZE < 0
-            || position.X + HALF_SIZE < 0
-            || position.X - HALF_SIZE > AshvaleGame.WINDOW_WIDTH
-            || position.Y - HALF_SIZE > AshvaleGame.WINDOW_HEIGHT)
+        if (_position.Y + HALF_SIZE < 0
+            || _position.X + HALF_SIZE < 0
+            || _position.X - HALF_SIZE > AshvaleGame.WINDOW_WIDTH
+            || _position.Y - HALF_SIZE > AshvaleGame.WINDOW_HEIGHT)
         {
             Active = false;
         }
@@ -103,12 +102,11 @@ public class EruptionSprite
     /// <summary>
     /// Draws the rock
     /// </summary>
-    /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch to draw with</param>
-    public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
+    public void Draw(SpriteBatch spriteBatch)
     {
         if (!Active) return;
 
-        animation.Draw(spriteBatch, position, SCALE);
+        _animation.Draw(spriteBatch, _position, SCALE);
     }
 }

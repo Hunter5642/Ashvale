@@ -9,8 +9,19 @@ namespace Ashvale;
 /// </summary>
 public enum VillagerState
 {
+    /// <summary>
+    /// Stranded, waiting to be picked up
+    /// </summary>
     Waiting,
+
+    /// <summary>
+    /// On the knight's back
+    /// </summary>
     Carried,
+
+    /// <summary>
+    /// Through the castle gate
+    /// </summary>
     Safe
 }
 
@@ -55,8 +66,10 @@ public class VillagerSprite
 
     private readonly Texture2D _texture;
 
+    /// <summary>
+    /// Time on the current frame of the waving, and which frame it is
+    /// </summary>
     private double _animationTimer;
-
     private int _animationFrame;
 
     /// <summary>
@@ -98,11 +111,14 @@ public class VillagerSprite
     /// </summary>
     /// <param name="home">Where their feet go</param>
     /// <param name="texture">The villager sprite sheet</param>
-    public VillagerSprite(Vector2 home, Texture2D texture)
+    /// <param name="animationOffset">How far into the waving they start, so a group doesn't wave in step</param>
+    public VillagerSprite(Vector2 home, Texture2D texture, double animationOffset = 0)
     {
         Home = home;
         Position = home;
         _texture = texture;
+        _animationFrame = (int)(animationOffset / ANIMATION_SPEED) % FRAME_COUNT;
+        _animationTimer = animationOffset % ANIMATION_SPEED;
     }
 
     /// <summary>
@@ -157,9 +173,8 @@ public class VillagerSprite
     /// <summary>
     /// Draws the villager, waving while they wait and cheering while carried
     /// </summary>
-    /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch to draw with</param>
-    public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
+    public void Draw(SpriteBatch spriteBatch)
     {
         if (State == VillagerState.Safe) return;
 

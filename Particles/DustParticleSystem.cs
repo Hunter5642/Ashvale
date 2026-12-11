@@ -1,5 +1,4 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 
 namespace Ashvale.Particles;
 
@@ -8,19 +7,33 @@ namespace Ashvale.Particles;
 /// </summary>
 public class DustParticleSystem : ParticleSystem
 {
-    private static readonly Color DUST = new Color(150, 125, 100);
+    /// <summary>
+    /// The dust's color
+    /// </summary>
+    private static readonly Color DUST_COLOR = new Color(150, 125, 100);
 
+    /// <summary>
+    /// Creates the dust
+    /// </summary>
+    /// <param name="game">The game</param>
+    /// <param name="maxBursts">The most clouds of dust at once</param>
     public DustParticleSystem(Game game, int maxBursts) : base(game, maxBursts * 10) { }
 
+    /// <summary>
+    /// Dust uses the smoke texture, 6 to 10 puffs at a time
+    /// </summary>
     protected override void InitializeConstants()
     {
-        textureFilename = "smoke";
-        minNumParticles = 6;
-        maxNumParticles = 10;
-
-        blendState = BlendState.AlphaBlend;
+        TextureFilename = "smoke";
+        MinNumParticles = 6;
+        MaxNumParticles = 10;
     }
 
+    /// <summary>
+    /// Starts a puff rolling out along the ground, slowing to a stop as it fades
+    /// </summary>
+    /// <param name="p">The particle to start</param>
+    /// <param name="where">Where it starts</param>
     protected override void InitializeParticle(ref Particle p, Vector2 where)
     {
         // spread both ways along the ground
@@ -30,18 +43,22 @@ public class DustParticleSystem : ParticleSystem
         var rotation = RandomHelper.NextFloat(0, MathHelper.TwoPi);
         var angularVelocity = RandomHelper.NextFloat(-1.5f, 1.5f);
 
-        // slow to a stop as it fades
-        p.Initialize(where, velocity, -velocity / lifetime, DUST, lifetime: lifetime,
+        p.Initialize(where, velocity, -velocity / lifetime, DUST_COLOR, lifetime: lifetime,
                      rotation: rotation, angularVelocity: angularVelocity);
     }
 
+    /// <summary>
+    /// Grows a puff and fades it out
+    /// </summary>
+    /// <param name="particle">The particle</param>
+    /// <param name="dt">Seconds since the last update</param>
     protected override void UpdateParticle(ref Particle particle, float dt)
     {
         base.UpdateParticle(ref particle, dt);
 
         float normalizedLifetime = particle.TimeSinceStart / particle.Lifetime;
         particle.Scale = 0.4f + 0.9f * normalizedLifetime;
-        particle.Color = DUST * (0.6f * (1 - normalizedLifetime));
+        particle.Color = DUST_COLOR * (0.6f * (1 - normalizedLifetime));
     }
 
     /// <summary>

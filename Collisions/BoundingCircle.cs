@@ -3,43 +3,28 @@
 namespace Ashvale.Collisions;
 
 /// <summary>
-/// A struct representing circular bounds
+/// A circle used for collisions, like a falling rock
 /// </summary>
-public struct BoundingCircle
+public readonly struct BoundingCircle
 {
     /// <summary>
-    /// The center of the BoundingCircle
+    /// The middle of the circle
     /// </summary>
-    public Vector2 Center;
+    public Vector2 Center { get; }
 
     /// <summary>
-    /// The radius of the BoundingCircle
+    /// The circle's radius
     /// </summary>
-    public float Radius;
+    public float Radius { get; }
 
     /// <summary>
-    /// Constructs a new Bounding Circle
+    /// Creates a circle
     /// </summary>
-    /// <param name="center">The center</param>
-    /// <param name="radius">The radius</param>
+    /// <param name="center">The middle of the circle</param>
+    /// <param name="radius">The circle's radius</param>
     public BoundingCircle(Vector2 center, float radius)
     {
         Center = center;
         Radius = radius;
-    }
-
-    /// <summary>
-    /// Tests for a collision between this and another bounding circle
-    /// </summary>
-    /// <param name="other">The other bounding circle</param>
-    /// <returns>true for collision, false otherwise</returns>
-    public bool CollidesWith(BoundingCircle other)
-    {
-        return CollisionHelper.Collides(this, other);
-    }
-
-    public bool CollidesWith(BoundingRectangle other)
-    {
-        return CollisionHelper.Collides(this, other);
     }
 }

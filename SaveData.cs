@@ -1,19 +1,16 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text.Json;
 
 namespace Ashvale;
 
 /// <summary>
-/// The saved game: the level, the lives, and the villagers already safe
+/// The saved game: the level, the lives, the villagers already safe, and the time so far
 /// </summary>
 public class SaveData
 {
     /// <summary>
-    /// Where the save file goes, next to the game
+    /// The save file's name, in the player's app data folder
     /// </summary>
-    public static readonly string FilePath = Path.Combine(AppContext.BaseDirectory, "ashvale_save.json");
+    private const string FILE_NAME = "ashvale_save.json";
 
     /// <summary>
     /// Which level the knight is on, counting from 0
@@ -31,46 +28,33 @@ public class SaveData
     public List<int> SafeVillagers { get; set; } = new();
 
     /// <summary>
-    /// Whether there is a save file to continue from
+    /// Seconds spent on the level so far, for its time star
     /// </summary>
-    public static bool Exists => File.Exists(FilePath);
+    public double LevelTime { get; set; }
 
     /// <summary>
-    /// Writes the save file
+    /// Whether the knight has lost a life on the level, or broken the seal stone, for its no-hit star
     /// </summary>
-    public void Save()
-    {
-        var options = new JsonSerializerOptions { WriteIndented = true };
-        string json = JsonSerializer.Serialize(this, options);
-        File.WriteAllText(FilePath, json);
-    }
+    public bool LostLife { get; set; }
+
+    /// <summary>
+    /// Whether there is a save file to continue from
+    /// </summary>
+    public static bool Exists => SaveFiles.Exists(FILE_NAME);
+
+    /// <summary>
+    /// Writes the save file. If it can't be written, the game carries on without it
+    /// </summary>
+    public void Save() => SaveFiles.Write(FILE_NAME, this);
 
     /// <summary>
     /// Reads the save file
     /// </summary>
-    /// <returns>The save, or null if there isn't one</returns>
-    public static SaveData Load()
-    {
-        try
-        {
-            string json = File.ReadAllText(FilePath);
-            return JsonSerializer.Deserialize<SaveData>(json);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    /// <returns>The save, or null if there isn't one or it can't be read</returns>
+    public static SaveData Load() => SaveFiles.Read<SaveData>(FILE_NAME);
 
     /// <summary>
     /// Deletes the save file
     /// </summary>
-    public static void Delete()
-    {
-        if (Exists) File.Delete(FilePath);
-    }
+    public static void Delete() => SaveFiles.Delete(FILE_NAME);
 }

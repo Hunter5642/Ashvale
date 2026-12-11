@@ -13,7 +13,7 @@ This file lists all assets used in the game, with their provenance and license.
 |Content/knight_shield.png|ChiliGames - [Knight & Dragon (Knight Sprite)](https://opengameart.org/content/knight-dragon-knight-sprite) on OpenGameArt.org|CC0 / Public Domain|
 |Content/MedievalSharp/MedievalSharp-Regular.ttf (used by medievalsharp.spritefont and medievalsharp_small.spritefont)|wmk69 - [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) on Google Fonts|SIL Open Font License 1.1|
 |Content/music.wav|Made by AI|None|
-|Content/coin.wav|Made by AI|None|
+|Content/rescue.wav|Made by AI|None|
 |Content/jump.wav|Made by AI|None|
 |Content/hit.wav|Made by AI|None|
 |Content/eruption.wav|Made by AI|None|
@@ -27,11 +27,25 @@ This file lists all assets used in the game, with their provenance and license.
 |Content/tileset.png|Made by AI|None|
 |Content/villager.png|Made by AI|None|
 |Content/rock.png|Made by AI|None|
+|Content/stone.png|Made by AI|None|
+|Content/star.png|Made by AI|None|
+|Content/crater_fire.png|Made by AI|None|
+|Content/volcano_tileset.png|Made by AI|None|
+|Content/volcano_tileset_crumbling.png|Made by AI|None|
+|Content/tileset_crumbling.png|Made by AI|None|
+|Content/sky_hot.png|Made by AI|None|
+|Content/sky_cool.png|Made by AI|None|
+|Content/volcano_ground.png|Made by AI|None|
+|Content/volcano_ground_lava.png|Made by AI|None|
+|Content/crater_lake.png|Made by AI|None|
+|Content/crater_lake_cool.png|Made by AI|None|
+|Content/crater_lid.png|Made by AI|None|
+|Content/background_calm.png|Made by AI|None|
 |Art/gate.jpeg|Made by AI|None|
 |Art/road.jpeg|Made by AI|None|
 |Art/villager.jpeg|Made by AI|None|
 |Art/rock.jpeg|Made by AI|None|
-|Content/level1.txt, level2.txt, level3.txt|Level maps made for this game|None|
+|Content/level1.txt, level2.txt, level3.txt, level4.txt, level_ending.txt|Level maps made for this game|None|
 
 The 3D shield power-up is built out of triangles in code (`ShieldModel.cs`), so it has no
 asset file.

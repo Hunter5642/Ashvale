@@ -3,52 +3,86 @@
 namespace Ashvale.Collisions;
 
 /// <summary>
-/// A bounding rectangle for collision detection
+/// A rectangle used for collisions, like the knight's body
 /// </summary>
-public struct BoundingRectangle
+public readonly struct BoundingRectangle
 {
-    public float X;
+    /// <summary>
+    /// The left edge
+    /// </summary>
+    public float Left { get; }
 
-    public float Y;
+    /// <summary>
+    /// The top edge
+    /// </summary>
+    public float Top { get; }
 
-    public float Width;
+    /// <summary>
+    /// How wide the rectangle is
+    /// </summary>
+    public float Width { get; }
 
-    public float Height;
+    /// <summary>
+    /// How tall the rectangle is
+    /// </summary>
+    public float Height { get; }
 
-    public float Left => X;
+    /// <summary>
+    /// The right edge
+    /// </summary>
+    public float Right => Left + Width;
 
-    public float Right => X + Width;
-
-    public float Top => Y;
-
-    public float Bottom => Y + Height;
+    /// <summary>
+    /// The bottom edge
+    /// </summary>
+    public float Bottom => Top + Height;
 
     /// <summary>
     /// The middle of the rectangle
     /// </summary>
-    public Vector2 Center => new Vector2(X + Width / 2, Y + Height / 2);
+    public Vector2 Center => new Vector2(Left + Width / 2, Top + Height / 2);
 
-    public BoundingRectangle(float x, float y, float width, float height)
+    /// <summary>
+    /// Creates a rectangle from its left and top edges and its size
+    /// </summary>
+    /// <param name="left">The left edge</param>
+    /// <param name="top">The top edge</param>
+    /// <param name="width">How wide it is</param>
+    /// <param name="height">How tall it is</param>
+    public BoundingRectangle(float left, float top, float width, float height)
     {
-        X = x;
-        Y = y;
+        Left = left;
+        Top = top;
         Width = width;
         Height = height;
     }
 
-    public BoundingRectangle(Vector2 position, float width, float height)
+    /// <summary>
+    /// Creates a rectangle from its top-left corner and its size
+    /// </summary>
+    /// <param name="topLeft">The top-left corner</param>
+    /// <param name="width">How wide it is</param>
+    /// <param name="height">How tall it is</param>
+    public BoundingRectangle(Vector2 topLeft, float width, float height)
+        : this(topLeft.X, topLeft.Y, width, height)
     {
-        X = position.X;
-        Y = position.Y;
-        Width = width;
-        Height = height;
     }
 
+    /// <summary>
+    /// Checks whether this rectangle overlaps another
+    /// </summary>
+    /// <param name="other">The other rectangle</param>
+    /// <returns>Whether they overlap</returns>
     public bool CollidesWith(BoundingRectangle other)
     {
         return CollisionHelper.Collides(this, other);
     }
 
+    /// <summary>
+    /// Checks whether this rectangle overlaps a circle
+    /// </summary>
+    /// <param name="other">The circle</param>
+    /// <returns>Whether they overlap</returns>
     public bool CollidesWith(BoundingCircle other)
     {
         return CollisionHelper.Collides(other, this);

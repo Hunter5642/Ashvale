@@ -4,70 +4,53 @@ using Microsoft.Xna.Framework;
 namespace Ashvale.Particles;
 
 /// <summary>
-/// A static class providing helper methods for generating 
-/// random values.
+/// Random numbers, directions and positions for the particle systems
 /// </summary>
 public static class RandomHelper
 {
-    static Random random = new Random();
+    private static readonly Random _random = new Random();
 
     /// <summary>
-    /// Returns a random integer
+    /// A random whole number from 0 up to, but not including, a maximum
     /// </summary>
-    /// <returns>An int between 0 and infinity</returns>
-    public static int Next() => random.Next();
+    /// <param name="maxValue">The number to stay under</param>
+    /// <returns>The random number</returns>
+    public static int Next(int maxValue) => _random.Next(maxValue);
 
     /// <summary>
-    /// Returns a random integer between 0 and <paramref name="maxValue"/> 
+    /// A random whole number in a range, not including the maximum
     /// </summary>
-    /// <param name="maxValue">The maximum value to return</param>
-    /// <returns>A number between 0 and <paramref name="maxValue"/></returns>
-    public static int Next(int maxValue) => random.Next(maxValue);
+    /// <param name="minValue">The smallest number it can be</param>
+    /// <param name="maxValue">The number to stay under</param>
+    /// <returns>The random number</returns>
+    public static int Next(int minValue, int maxValue) => _random.Next(minValue, maxValue);
 
     /// <summary>
-    /// Returns a random integer within the specified range
+    /// A random number in a range
     /// </summary>
-    /// <param name="minValue">The minimum integer to return</param>
-    /// <param name="maxValue">The maximum integer to return</param>
-    /// <returns></returns>
-    public static int Next(int minValue, int maxValue) => random.Next(minValue, maxValue);
-
-    /// <summary>
-    /// Returns a random 32-bit float
-    /// </summary>
-    /// <returns>A number between 0.0f and 1.0f</returns>
-    public static float NextFloat()
-    {
-        return (float)random.NextDouble();
-    }
-
-    /// <summary>
-    /// Returns a random number within the specified range
-    /// </summary> 
-    /// <param name="minValue">The minimum end of the range</param>
-    /// <param name="maxValue">The maximum end of the range</param>
-    /// <returns>A radom float between <paramref name="minValue"/> and <paramref name="maxValue"/></returns>
+    /// <param name="minValue">The low end of the range</param>
+    /// <param name="maxValue">The high end of the range</param>
+    /// <returns>The random number</returns>
     public static float NextFloat(float minValue, float maxValue)
     {
-        return minValue + (float)random.NextDouble() * (maxValue - minValue);
+        return minValue + (float)_random.NextDouble() * (maxValue - minValue);
     }
 
     /// <summary>
-    /// Returns a unit vector in a random direction
+    /// A random direction, as a vector one unit long
     /// </summary>
-    /// <returns>A random unit Vector2</returns>
+    /// <returns>The direction</returns>
     public static Vector2 NextDirection()
     {
-        float angle = NextFloat(0, MathHelper.TwoPi);
-        return new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        return RandomDirection(0, MathHelper.TwoPi);
     }
 
     /// <summary>
-    /// Returns a unit vector in a random direction between two angles
+    /// A random direction between two angles, as a vector one unit long
     /// </summary>
-    /// <param name="minAngle">The minimum angle for the random direction</param>
-    /// <param name="maxAngle">The maximum angle for the random direction</param>
-    /// <returns>A random unit Vector2</returns>
+    /// <param name="minAngle">The smallest angle, in radians</param>
+    /// <param name="maxAngle">The largest angle, in radians</param>
+    /// <returns>The direction</returns>
     public static Vector2 RandomDirection(float minAngle, float maxAngle)
     {
         float angle = NextFloat(minAngle, maxAngle);
@@ -75,16 +58,12 @@ public static class RandomHelper
     }
 
     /// <summary>
-    /// Returns a Vector2 that falls within the supplied <paramref name="bounds"/>
+    /// A random point inside a rectangle
     /// </summary>
-    /// <param name="bounds">A rectangle defining the bounds which should contain the point</param>
-    /// <returns>A Vector2 wihtin the bounds</returns>
+    /// <param name="bounds">The rectangle</param>
+    /// <returns>The point</returns>
     public static Vector2 RandomPosition(Rectangle bounds)
     {
-        return new Vector2(
-            NextFloat(bounds.X, bounds.X + bounds.Width),
-            NextFloat(bounds.Y, bounds.Y + bounds.Height)
-            );
+        return new Vector2(NextFloat(bounds.Left, bounds.Right), NextFloat(bounds.Top, bounds.Bottom));
     }
 }
-

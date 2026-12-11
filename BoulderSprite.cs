@@ -38,13 +38,13 @@ public class BoulderSprite
     /// <summary>
     /// The game's random number generator
     /// </summary>
-    private readonly MathHelper.Random random;
+    private readonly MathHelper.Random _random;
 
-    private readonly RockAnimation animation = new RockAnimation(SPIN_TIME);
+    private readonly RockAnimation _animation = new RockAnimation(SPIN_TIME);
 
-    private Vector2 position;
+    private Vector2 _position;
 
-    private Vector2 velocity;
+    private Vector2 _velocity;
 
     /// <summary>
     /// Whether the rock is in play
@@ -59,12 +59,12 @@ public class BoulderSprite
     /// <summary>
     /// Where the middle of the rock is
     /// </summary>
-    public Vector2 Position => position;
+    public Vector2 Position => _position;
 
     /// <summary>
     /// The bounding volume of the rock
     /// </summary>
-    public BoundingCircle Bounds => new BoundingCircle(position, RADIUS);
+    public BoundingCircle Bounds => new BoundingCircle(_position, RADIUS);
 
     /// <summary>
     /// Constructs a new rock
@@ -72,7 +72,7 @@ public class BoulderSprite
     /// <param name="random">The game's random number generator</param>
     public BoulderSprite(MathHelper.Random random)
     {
-        this.random = random;
+        _random = random;
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public class BoulderSprite
     /// <param name="content">The ContentManager</param>
     public void LoadContent(ContentManager content)
     {
-        animation.LoadContent(content);
+        _animation.LoadContent(content);
     }
 
     /// <summary>
@@ -89,12 +89,13 @@ public class BoulderSprite
     /// </summary>
     /// <param name="left">The leftmost world X the rock can fall at</param>
     /// <param name="right">The rightmost world X the rock can fall at</param>
-    public void FallFromSky(float left, float right)
+    /// <param name="top">The top of the screen, in the world</param>
+    public void FallFromSky(float left, float right, float top)
     {
-        position = new Vector2(random.NextFloat(left + RADIUS, right - RADIUS), -RADIUS);
+        _position = new Vector2(_random.NextFloat(left + RADIUS, right - RADIUS), top - RADIUS);
 
         // drift left or right
-        velocity = new Vector2(random.NextFloat(0, 80) - 40, FALL_SPEED);
+        _velocity = new Vector2(_random.NextFloat(0, 80) - 40, FALL_SPEED);
         Active = true;
         Landed = false;
     }
@@ -119,20 +120,20 @@ public class BoulderSprite
 
         float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        float oldBottom = position.Y + RADIUS * 0.5f;
+        float oldBottom = _position.Y + RADIUS * 0.5f;
 
         // gravity
-        velocity.Y += GRAVITY * t;
-        position += velocity * t;
+        _velocity.Y += GRAVITY * t;
+        _position += _velocity * t;
 
-        animation.Update(gameTime);
+        _animation.Update(gameTime);
 
         // smash on a ledge or the road
-        float newBottom = position.Y + RADIUS * 0.5f;
-        if (tilemap.TryLand(position.X - RADIUS * 0.5f, position.X + RADIUS * 0.5f,
+        float newBottom = _position.Y + RADIUS * 0.5f;
+        if (tilemap.TryLand(_position.X - RADIUS * 0.5f, _position.X + RADIUS * 0.5f,
                             oldBottom, newBottom, out float top))
         {
-            position.Y = top;
+            _position.Y = top;
             Active = false;
             Landed = true;
         }
@@ -141,12 +142,11 @@ public class BoulderSprite
     /// <summary>
     /// Draws the rock
     /// </summary>
-    /// <param name="gameTime">The game time</param>
     /// <param name="spriteBatch">The SpriteBatch to draw with</param>
-    public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
+    public void Draw(SpriteBatch spriteBatch)
     {
         if (!Active) return;
 
-        animation.Draw(spriteBatch, position, SCALE);
+        _animation.Draw(spriteBatch, _position, SCALE);
     }
 }

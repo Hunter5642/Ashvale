@@ -1,254 +1,183 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Content;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace Ashvale.Particles;
 
 /// <summary>
-/// A generic particle system
+/// A pool of particles that move, fade and get reused. Each kind of effect is a class built on
+/// this one, setting its texture and how its particles start and change
 /// </summary>
 public abstract class ParticleSystem : DrawableGameComponent
 {
-    #region static fields
+    /// <summary>
+    /// A SpriteBatch and a ContentManager shared by every particle system
+    /// </summary>
+    private static SpriteBatch _spriteBatch;
+    private static ContentManager _contentManager;
 
     /// <summary>
-    /// A SpriteBatch shared by the particle systems
+    /// Every particle, alive or not, and the ones free to reuse
     /// </summary>
-    protected static SpriteBatch spriteBatch;
+    private readonly Particle[] _particles;
+    private readonly Queue<int> _freeParticles;
 
     /// <summary>
-    /// A ContentManager shared by the particle systems
+    /// The particle texture, and its middle, which particles turn and scale around
     /// </summary>
-    protected static ContentManager contentManager;
-
-    #endregion
-
-    #region private fields
+    private Texture2D _texture;
+    private Vector2 _origin;
 
     /// <summary>
-    /// The collection of particles 
+    /// How the particles blend with what is behind them
     /// </summary>
-    Particle[] particles;
+    protected BlendState BlendState { get; set; } = BlendState.AlphaBlend;
 
     /// <summary>
-    /// Indices of unused particles
+    /// The particle texture's name in Content
     /// </summary>
-    Queue<int> freeParticles;
+    protected string TextureFilename { get; set; }
 
     /// <summary>
-    /// The particle texture
+    /// The fewest particles one call to AddParticles adds
     /// </summary>
-    Texture2D texture;
+    protected int MinNumParticles { get; set; }
 
     /// <summary>
-    /// The middle of the texture
+    /// The most particles one call to AddParticles adds
     /// </summary>
-    Vector2 origin;
-
-    #endregion
-
-    #region protected fields
-
-    /// <summary>
-    /// The blend state
-    /// </summary>
-    protected BlendState blendState = BlendState.AlphaBlend;
-
-    /// <summary>
-    /// The particle texture's filename
-    /// </summary>
-    protected string textureFilename;
-
-    /// <summary>
-    /// The fewest particles AddParticles() adds
-    /// </summary>
-    protected int minNumParticles;
-
-    /// <summary>
-    /// The most particles AddParticles() adds
-    /// </summary>
-    protected int maxNumParticles;
+    protected int MaxNumParticles { get; set; }
 
     /// <summary>
     /// How fast this system scrolls compared to the world
     /// </summary>
-    protected float parallax = 1;
+    protected float Parallax { get; set; } = 1;
 
     /// <summary>
     /// The game's camera
     /// </summary>
-    protected Camera camera;
-
-    #endregion
+    protected Camera Camera { get; private set; }
 
     /// <summary>
-    /// Constructs a particle system
+    /// Creates a particle system
     /// </summary>
     /// <param name="game">The game</param>
-    public ParticleSystem(Game game, int maxParticles) : base(game) 
+    /// <param name="maxParticles">The most particles alive at once</param>
+    protected ParticleSystem(Game game, int maxParticles) : base(game)
     {
-        particles = new Particle[maxParticles];
-        freeParticles = new Queue<int>(maxParticles);
-        for (int i = 0; i < particles.Length; i++)
-        {
-            freeParticles.Enqueue(i);
-        }
+        _particles = new Particle[maxParticles];
+        _freeParticles = new Queue<int>(maxParticles);
+        for (int i = 0; i < _particles.Length; i++) _freeParticles.Enqueue(i);
+
         InitializeConstants();
     }
 
-    #region virtual hook methods 
-
     /// <summary>
-    /// Sets textureFilename, minNumParticles and maxNumParticles
+    /// Sets the texture, how many particles to add at a time, and the blend state
     /// </summary>
     protected abstract void InitializeConstants();
 
     /// <summary>
-    /// Sets up a new particle. Overridden by each system
+    /// Starts one new particle
     /// </summary>
-    /// <param name="p">The particle</param>
+    /// <param name="p">The particle to start</param>
     /// <param name="where">Where it starts</param>
-    protected virtual void InitializeParticle(ref Particle p, Vector2 where)
-    {
-        p.Initialize(where);
-    }
+    protected abstract void InitializeParticle(ref Particle p, Vector2 where);
 
     /// <summary>
-    /// Moves a particle. Can be overridden
+    /// Moves, turns and ages a particle
     /// </summary>
-    /// <param name="particle">The particle to update</param>
-    /// <param name="dt">The elapsed time</param>
+    /// <param name="particle">The particle</param>
+    /// <param name="dt">Seconds since the last update</param>
     protected virtual void UpdateParticle(ref Particle particle, float dt)
     {
-        // linear motion
         particle.Velocity += particle.Acceleration * dt;
         particle.Position += particle.Velocity * dt;
 
-        // angular motion
         particle.AngularVelocity += particle.AngularAcceleration * dt;
         particle.Rotation += particle.AngularVelocity * dt;
 
-        // age
         particle.TimeSinceStart += dt;
     }
-
-    #endregion
-
-    #region override methods 
 
     /// <summary>
     /// Loads the particle texture
     /// </summary>
-    /// <throws>A InvalidOperationException if the texture filename is not provided</throws>
     protected override void LoadContent()
     {
-        // shared ContentManager and SpriteBatch
-        if (contentManager == null) contentManager = new ContentManager(Game.Services, "Content");
-        if (spriteBatch == null) spriteBatch = new SpriteBatch(Game.GraphicsDevice);
+        _contentManager ??= new ContentManager(Game.Services, "Content");
+        _spriteBatch ??= new SpriteBatch(Game.GraphicsDevice);
+        Camera = Game.Services.GetService<Camera>();
 
-        camera = Game.Services.GetService<Camera>();
+        if (string.IsNullOrEmpty(TextureFilename))
+            throw new InvalidOperationException($"{GetType().Name} has to set TextureFilename in InitializeConstants.");
 
-        // textureFilename has to be set
-        if (string.IsNullOrEmpty(textureFilename))
-        {
-            string message = "textureFilename wasn't set properly, so the " +
-                "particle system doesn't know what texture to load. Make " +
-                "sure your particle system's InitializeConstants function " +
-                "properly sets textureFilename.";
-            throw new InvalidOperationException(message);
-        }
-        texture = contentManager.Load<Texture2D>(textureFilename);
-
-        // rotate and scale around the middle
-        origin.X = texture.Width / 2;
-        origin.Y = texture.Height / 2;
+        _texture = _contentManager.Load<Texture2D>(TextureFilename);
+        _origin = new Vector2(_texture.Width / 2, _texture.Height / 2);
 
         base.LoadContent();
     }
 
     /// <summary>
-    /// Updates the active particles
+    /// Updates every living particle, and frees the ones that just finished
     /// </summary>
+    /// <param name="gameTime">The game time</param>
     public override void Update(GameTime gameTime)
     {
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        for(int i = 0; i < particles.Length; i++)
+        for (int i = 0; i < _particles.Length; i++)
         {
+            if (!_particles[i].Active) continue;
 
-            if (particles[i].Active)
-            {
-                UpdateParticle(ref particles[i], dt);
-                // free finished particles
-                if (!particles[i].Active)
-                {
-                    freeParticles.Enqueue(i);
-                }
-            }
+            UpdateParticle(ref _particles[i], dt);
+            if (!_particles[i].Active) _freeParticles.Enqueue(i);
         }
 
         base.Update(gameTime);
     }
 
     /// <summary>
-    /// Draws the active particles
+    /// Draws every living particle through the camera
     /// </summary>
+    /// <param name="gameTime">The game time</param>
     public override void Draw(GameTime gameTime)
     {
-        spriteBatch.Begin(blendState: blendState, transformMatrix: camera.GetTransform(parallax));
+        _spriteBatch.Begin(blendState: BlendState, transformMatrix: Camera.GetTransform(Parallax));
 
-        foreach (Particle p in particles)
+        foreach (Particle p in _particles)
         {
-            if (!p.Active)
-                continue;
-            
-            spriteBatch.Draw(texture, p.Position, null, p.Color,
-                p.Rotation, origin, p.Scale, SpriteEffects.None, 0.0f);
+            if (!p.Active) continue;
+
+            _spriteBatch.Draw(_texture, p.Position, null, p.Color, p.Rotation, _origin, p.Scale, SpriteEffects.None, 0f);
         }
 
-        spriteBatch.End();
+        _spriteBatch.End();
 
         base.Draw(gameTime);
     }
 
-    #endregion
-
-    #region AddParticles methods 
-
     /// <summary>
-    /// Adds a burst of particles at a point, as many as are free
+    /// Adds a burst of particles at a point
     /// </summary>
-    /// <param name="where">Where the burst starts</param>
+    /// <param name="where">Where they start</param>
     protected void AddParticles(Vector2 where)
     {
-        int numParticles =
-            RandomHelper.Next(minNumParticles, maxNumParticles + 1);
-
-        for (int i = 0; i < numParticles && freeParticles.Count > 0; i++)
-        {
-            int index = freeParticles.Dequeue();
-            InitializeParticle(ref particles[index], where);
-        }
+        int count = RandomHelper.Next(MinNumParticles, MaxNumParticles + 1);
+        for (int i = 0; i < count && _freeParticles.Count > 0; i++)
+            InitializeParticle(ref _particles[_freeParticles.Dequeue()], where);
     }
 
     /// <summary>
-    /// Adds particles at random points in a rectangle, as many as are free
+    /// Adds a burst of particles, each at a random point in an area
     /// </summary>
-    /// <param name="where">The area to add them in</param>
+    /// <param name="where">The area they start in</param>
     protected void AddParticles(Rectangle where)
     {
-        int numParticles =
-            RandomHelper.Next(minNumParticles, maxNumParticles + 1);
-
-        for (int i = 0; i < numParticles && freeParticles.Count > 0; i++)
-        {
-            int index = freeParticles.Dequeue();
-            InitializeParticle(ref particles[index], RandomHelper.RandomPosition(where));
-        }
+        int count = RandomHelper.Next(MinNumParticles, MaxNumParticles + 1);
+        for (int i = 0; i < count && _freeParticles.Count > 0; i++)
+            InitializeParticle(ref _particles[_freeParticles.Dequeue()], RandomHelper.RandomPosition(where));
     }
-
-    #endregion
-
 }

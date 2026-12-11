@@ -18,22 +18,34 @@ public class Camera
     /// </summary>
     private const float ZOOM_SHARPNESS = 4;
 
-    private readonly MathHelper.Random random;
+    /// <summary>
+    /// How far down the screen the camera keeps what it follows, so there is more to see above
+    /// </summary>
+    private const float FOLLOW_HEIGHT = 0.55f;
 
-    private float shakeMagnitude;
-    private float shakeDuration;
-    private float shakeTimer;
-    private Vector2 shakeOffset;
+    /// <summary>
+    /// The game's random number generator
+    /// </summary>
+    private readonly MathHelper.Random _random;
+
+    /// <summary>
+    /// How far the shake moves the screen at its start, how long it lasts, its time left, and how
+    /// far the screen is moved this frame
+    /// </summary>
+    private float _shakeMagnitude;
+    private float _shakeDuration;
+    private float _shakeTimer;
+    private Vector2 _shakeOffset;
 
     /// <summary>
     /// The world position of the top-left corner of the screen
     /// </summary>
-    public Vector2 Position;
+    public Vector2 Position { get; set; }
 
     /// <summary>
     /// The current zoom. 1 shows one window of the world
     /// </summary>
-    public float Zoom { get; private set; } = 1;
+    private float _zoom = 1;
 
     /// <summary>
     /// The zoom the camera is easing toward
@@ -46,10 +58,24 @@ public class Camera
     public Vector2 ZoomFocus { get; set; } = new Vector2(AshvaleGame.WINDOW_WIDTH / 2f, AshvaleGame.WINDOW_HEIGHT / 2f);
 
     /// <summary>
-    /// The left and right edges of the world in view
+    /// How tall the level is. The camera only scrolls up and down on levels taller than the screen
+    /// </summary>
+    public float WorldHeight { get; set; } = AshvaleGame.WINDOW_HEIGHT;
+
+    /// <summary>
+    /// The left edge of the world in view
     /// </summary>
     public float ViewLeft => Position.X;
+
+    /// <summary>
+    /// The right edge of the world in view
+    /// </summary>
     public float ViewRight => Position.X + AshvaleGame.WINDOW_WIDTH;
+
+    /// <summary>
+    /// The top edge of the world in view
+    /// </summary>
+    public float ViewTop => Position.Y;
 
     /// <summary>
     /// Constructs a camera
@@ -57,7 +83,7 @@ public class Camera
     /// <param name="random">The game's random number generator</param>
     public Camera(MathHelper.Random random)
     {
-        this.random = random;
+        _random = random;
     }
 
     /// <summary>
@@ -66,9 +92,9 @@ public class Camera
     public void Reset()
     {
         Position = Vector2.Zero;
-        Zoom = TargetZoom = 1;
-        shakeTimer = shakeDuration = 0;
-        shakeOffset = Vector2.Zero;
+        _zoom = TargetZoom = 1;
+        _shakeTimer = _shakeDuration = 0;
+        _shakeOffset = Vector2.Zero;
     }
 
     /// <summary>
@@ -78,7 +104,7 @@ public class Camera
     /// <param name="focus">The point on screen to zoom toward</param>
     public void SnapZoom(float zoom, Vector2 focus)
     {
-        Zoom = TargetZoom = zoom;
+        _zoom = TargetZoom = zoom;
         ZoomFocus = focus;
     }
 
@@ -89,27 +115,47 @@ public class Camera
     /// <param name="duration">How long the shake lasts, in seconds</param>
     public void Shake(float magnitude, float duration)
     {
-        float remaining = shakeDuration > 0 ? shakeMagnitude * (shakeTimer / shakeDuration) : 0;
+        float remaining = _shakeDuration > 0 ? _shakeMagnitude * (_shakeTimer / _shakeDuration) : 0;
         if (magnitude < remaining) return;
 
-        shakeMagnitude = magnitude;
-        shakeDuration = duration;
-        shakeTimer = duration;
+        _shakeMagnitude = magnitude;
+        _shakeDuration = duration;
+        _shakeTimer = duration;
     }
 
     /// <summary>
-    /// Slides the camera to keep the given X in the middle of the screen
+    /// Slides the camera to keep a point near the middle of the screen
     /// </summary>
-    /// <param name="x">The world X to keep centered</param>
+    /// <param name="focus">The world point to follow</param>
     /// <param name="gameTime">The game time</param>
-    public void Follow(float x, GameTime gameTime)
+    /// <param name="sharpness">How quickly it catches up</param>
+    public void Follow(Vector2 focus, GameTime gameTime, float sharpness = FOLLOW_SHARPNESS)
     {
         float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        float target = MathHelper.Clamp(x - AshvaleGame.WINDOW_WIDTH / 2f,
-                                        0, AshvaleGame.WORLD_WIDTH - AshvaleGame.WINDOW_WIDTH);
+        Position = Vector2.Lerp(Position, PositionFor(focus), 1 - MathF.Exp(-sharpness * t));
+    }
 
-        // smooth follow
-        Position.X = MathHelper.Lerp(Position.X, target, 1 - MathF.Exp(-FOLLOW_SHARPNESS * t));
+    /// <summary>
+    /// Jumps the camera straight to a point
+    /// </summary>
+    /// <param name="focus">The world point to look at</param>
+    public void SnapTo(Vector2 focus)
+    {
+        Position = PositionFor(focus);
+    }
+
+    /// <summary>
+    /// Where the camera goes to look at a point, kept inside the world
+    /// </summary>
+    /// <param name="focus">The world point</param>
+    /// <returns>The camera's position</returns>
+    private Vector2 PositionFor(Vector2 focus)
+    {
+        float x = MathHelper.Clamp(focus.X - AshvaleGame.WINDOW_WIDTH / 2f,
+                                   0, AshvaleGame.WORLD_WIDTH - AshvaleGame.WINDOW_WIDTH);
+        float y = MathHelper.Clamp(focus.Y - AshvaleGame.WINDOW_HEIGHT * FOLLOW_HEIGHT,
+                                   0, WorldHeight - AshvaleGame.WINDOW_HEIGHT);
+        return new Vector2(x, y);
     }
 
     /// <summary>
@@ -120,20 +166,20 @@ public class Camera
     {
         float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        Zoom = MathHelper.Lerp(Zoom, TargetZoom, 1 - MathF.Exp(-ZOOM_SHARPNESS * t));
+        _zoom = MathHelper.Lerp(_zoom, TargetZoom, 1 - MathF.Exp(-ZOOM_SHARPNESS * t));
 
-        if (shakeTimer > 0)
+        if (_shakeTimer > 0)
         {
-            shakeTimer = Math.Max(0, shakeTimer - t);
+            _shakeTimer = Math.Max(0, _shakeTimer - t);
 
             // fading shake in a random direction
-            float strength = shakeMagnitude * (shakeTimer / shakeDuration);
-            float angle = random.NextFloat(0, MathHelper.TwoPi);
-            shakeOffset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * strength;
+            float strength = _shakeMagnitude * (_shakeTimer / _shakeDuration);
+            float angle = _random.NextFloat(0, MathHelper.TwoPi);
+            _shakeOffset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * strength;
         }
         else
         {
-            shakeOffset = Vector2.Zero;
+            _shakeOffset = Vector2.Zero;
         }
     }
 
@@ -145,11 +191,11 @@ public class Camera
     public Matrix GetTransform(float parallax = 1)
     {
         // zoom in a little so the shake doesn't show the edges
-        float shakeCover = 1 + 2 * shakeOffset.Length() / AshvaleGame.WINDOW_HEIGHT;
+        float shakeCover = 1 + 2 * _shakeOffset.Length() / AshvaleGame.WINDOW_HEIGHT;
 
         return Matrix.CreateTranslation(-Position.X * parallax, -Position.Y * parallax, 0)
              * Matrix.CreateTranslation(-ZoomFocus.X, -ZoomFocus.Y, 0)
-             * Matrix.CreateScale(Zoom * shakeCover)
-             * Matrix.CreateTranslation(ZoomFocus.X + shakeOffset.X, ZoomFocus.Y + shakeOffset.Y, 0);
+             * Matrix.CreateScale(_zoom * shakeCover)
+             * Matrix.CreateTranslation(ZoomFocus.X + _shakeOffset.X, ZoomFocus.Y + _shakeOffset.Y, 0);
     }
 }

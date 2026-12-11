@@ -53,19 +53,17 @@ public class ShieldPickup
     /// <summary>
     /// The game's random number generator
     /// </summary>
-    private readonly MathHelper.Random random;
-
-    private ShieldModel model;
+    private readonly MathHelper.Random _random;
 
     /// <summary>
-    /// The middle of the shield
+    /// The 3D shield drawn for the power-up
     /// </summary>
-    private Vector2 position;
+    private ShieldModel _model;
 
     /// <summary>
     /// Time since the shield appeared
     /// </summary>
-    private float timer;
+    private float _timer;
 
     /// <summary>
     /// Time left before it appears again
@@ -90,12 +88,12 @@ public class ShieldPickup
     /// <summary>
     /// The middle of the shield
     /// </summary>
-    public Vector2 Position => position;
+    public Vector2 Position { get; private set; }
 
     /// <summary>
     /// The pickup bounds
     /// </summary>
-    public BoundingCircle Bounds => new BoundingCircle(position, PICKUP_RADIUS);
+    public BoundingCircle Bounds => new BoundingCircle(Position, PICKUP_RADIUS);
 
     /// <summary>
     /// Constructs the power-up
@@ -103,7 +101,7 @@ public class ShieldPickup
     /// <param name="random">The game's random number generator</param>
     public ShieldPickup(MathHelper.Random random)
     {
-        this.random = random;
+        _random = random;
     }
 
     /// <summary>
@@ -112,7 +110,7 @@ public class ShieldPickup
     /// <param name="model">The shield model</param>
     public void SetModel(ShieldModel model)
     {
-        this.model = model;
+        _model = model;
     }
 
     /// <summary>
@@ -133,18 +131,18 @@ public class ShieldPickup
     public void Appear(BoundingRectangle knight, Tilemap tilemap)
     {
         var ledges = tilemap.FindLedgeSpots();
-        Vector2 lastSpot = position + new Vector2(0, HOVER_HEIGHT);
+        Vector2 lastSpot = Position + new Vector2(0, HOVER_HEIGHT);
         Vector2 spot = ledges[0];
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++)
         {
-            spot = ledges[random.Next(ledges.Count)];
+            spot = ledges[_random.Next(ledges.Count)];
             bool awayFromKnight = Math.Abs(spot.X - knight.Center.X) >= MIN_DISTANCE;
             bool awayFromLastSpot = !HasAppeared || Math.Abs(spot.X - lastSpot.X) >= MIN_DISTANCE;
             if (awayFromKnight && awayFromLastSpot) break;
         }
 
-        position = spot - new Vector2(0, HOVER_HEIGHT);
-        timer = 0;
+        Position = spot - new Vector2(0, HOVER_HEIGHT);
+        _timer = 0;
         Waiting = true;
         HasAppeared = true;
     }
@@ -166,7 +164,7 @@ public class ShieldPickup
     {
         float t = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        if (Waiting) timer += t;
+        if (Waiting) _timer += t;
         else if (_returnTimer > 0) _returnTimer -= t;
     }
 
@@ -179,11 +177,11 @@ public class ShieldPickup
     {
         if (!Waiting) return;
 
-        float bob = MathF.Sin(timer * BOB_SPEED) * BOB_HEIGHT;
+        float bob = MathF.Sin(_timer * BOB_SPEED) * BOB_HEIGHT;
         Matrix world = Matrix.CreateScale(SIZE)
-                     * Matrix.CreateRotationY(timer * SPIN_SPEED)
-                     * Matrix.CreateTranslation(position.X, position.Y + bob, 0);
+                     * Matrix.CreateRotationY(_timer * SPIN_SPEED)
+                     * Matrix.CreateTranslation(Position.X, Position.Y + bob, 0);
 
-        model.Draw(world, view, projection);
+        _model.Draw(world, view, projection);
     }
 }

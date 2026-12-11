@@ -1,0 +1,10 @@
+Ashvale on Linux
+
+1. Extract it: right-click Ashvale-Linux.tar.gz and choose Extract Here, or run
+   tar -xzf Ashvale-Linux.tar.gz
+2. Run Ashvale inside the Ashvale folder: double-click it, or run ./Ashvale from that folder.
+
+Your save and best times are kept in ~/.local/share/Ashvale, so you can move or delete
+the game folder at any time.
+
+Needs a 64-bit Intel or AMD PC.

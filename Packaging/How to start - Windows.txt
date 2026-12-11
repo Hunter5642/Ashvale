@@ -1,0 +1,12 @@
+Ashvale on Windows
+
+1. Right-click Ashvale-Windows.zip and choose Extract All.
+2. Open the Ashvale folder and double-click Ashvale.exe.
+3. If Windows says "Windows protected your PC", click More info, then Run anyway.
+   It only asks the first time. It asks because the game isn't signed with a paid
+   developer certificate.
+
+Your save and best times are kept in your user folder, so you can move or delete the
+game folder at any time.
+
+Needs 64-bit Windows 10 or 11.
